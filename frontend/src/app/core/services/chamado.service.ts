@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../shared/models/api-response.model';
 import {
+  AnexoApiResponse,
   ChamadoDetalhe,
   ChamadoDetalheApiResponse,
   ChamadoRequest,
@@ -249,5 +250,28 @@ export class ChamadoService {
     return this.http
       .post<ApiResponse<ChamadoDetalheApiResponse | ChamadoDetalhe>>(`${this.baseUrl}/${id}/fechar`, payload)
       .pipe(map((res) => mapearChamadoDetalhe(res.data as ChamadoDetalheApiResponse | ChamadoDetalhe)));
+  }
+
+  /** POST /chamados/{id}/anexos — envia anexo com validação de Magic Bytes no backend (HU21). */
+  uploadAnexo(chamadoId: string, arquivo: File): Observable<AnexoApiResponse> {
+    const formData = new FormData();
+    formData.append('arquivo', arquivo, arquivo.name);
+    return this.http
+      .post<ApiResponse<AnexoApiResponse>>(`${this.baseUrl}/${chamadoId}/anexos`, formData)
+      .pipe(map((res) => res.data as AnexoApiResponse));
+  }
+
+  /** GET /chamados/{id}/anexos — lista metadados dos anexos sem expor binário (HU21). */
+  listarAnexos(chamadoId: string): Observable<AnexoApiResponse[]> {
+    return this.http
+      .get<ApiResponse<AnexoApiResponse[]>>(`${this.baseUrl}/${chamadoId}/anexos`)
+      .pipe(map((res) => res.data ?? []));
+  }
+
+  /** GET /anexos/{id}/conteudo — baixa/visualiza binário gravando auditoria ANEXO_VISUALIZADO (RN06/M12). */
+  obterConteudoAnexo(anexoId: string): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}/anexos/${anexoId}/conteudo`, {
+      responseType: 'blob',
+    });
   }
 }
