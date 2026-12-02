@@ -49,8 +49,28 @@ public record ChamadoDetalheResponse(
     List<ChamadoReferenciaResponse> chamadosMesclados,
     List<RegistroContatoResponse> registrosContato,
     List<EscalonamentoResponse> escalonamentos,
-    List<EventoHistoricoResponse> historico
+    List<EventoHistoricoResponse> historico,
+    Long versao
 ) {
+
+    public ChamadoDetalheResponse(
+        UUID id, String codigo, StatusChamado status, MotivoEspera motivoEspera, String descricao,
+        CanalOrigem canalOrigem, UnidadeResumoResponse unidade, CategoriaResponse categoria,
+        SistemaEquipamentoResponse sistemaEquipamento, SolicitanteResponse solicitante,
+        ResponsavelResponse responsavel, Prioridade prioridade, Short severidade, Short urgencia,
+        Short impactoOperacional, Prioridade prioridadeSugerida, Prioridade prioridadeFinal,
+        String justificativaPrioridade, Instant abertoEm, Instant primeiraRespostaEm, Instant resolvidoEm,
+        String resolucao, String causaRaiz, boolean possivelRecorrencia, OrigemDado origemDado,
+        ChamadoReferenciaResponse chamadoPrincipal, List<ChamadoReferenciaResponse> chamadosMesclados,
+        List<RegistroContatoResponse> registrosContato, List<EscalonamentoResponse> escalonamentos,
+        List<EventoHistoricoResponse> historico
+    ) {
+        this(id, codigo, status, motivoEspera, descricao, canalOrigem, unidade, categoria, sistemaEquipamento,
+            solicitante, responsavel, prioridade, severidade, urgencia, impactoOperacional, prioridadeSugerida,
+            prioridadeFinal, justificativaPrioridade, abertoEm, primeiraRespostaEm, resolvidoEm, resolucao, causaRaiz,
+            possivelRecorrencia, origemDado, chamadoPrincipal, chamadosMesclados, registrosContato, escalonamentos,
+            historico, 0L);
+    }
 
     /**
      * As listas já chegam carregadas e ordenadas via consultas dedicadas (com {@code @EntityGraph} / projeção),
@@ -95,7 +115,8 @@ public record ChamadoDetalheResponse(
             mesclados,
             contatos.stream().map(RegistroContatoResponse::de).toList(),
             escalonamentos.stream().map(EscalonamentoResponse::de).toList(),
-            eventos.stream().map(EventoHistoricoResponse::de).toList()
+            eventos.stream().map(EventoHistoricoResponse::de).toList(),
+            chamado.getVersao()
         );
     }
 }

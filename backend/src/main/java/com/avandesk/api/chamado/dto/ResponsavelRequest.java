@@ -11,6 +11,16 @@ public record ResponsavelRequest(
     @NotNull(message = "é obrigatório")
     @JsonProperty("responsavel_id")
     @JsonAlias({"responsavelId"})
-    UUID responsavelId
+    UUID responsavelId,
+
+    @JsonProperty("justificativa")
+    @JsonAlias({"justificativaReatribuicao"})
+    String justificativa,
+
+    @JsonProperty("versao")
+    Long versao
 ) {
+    public ResponsavelRequest(UUID responsavelId) {
+        this(responsavelId, null, null);
+    }
 }
