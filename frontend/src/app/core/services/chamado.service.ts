@@ -97,12 +97,23 @@ export class ChamadoService {
   }
 
   /**
-   * PATCH /chamados/{id}/responsavel — atribui responsável ao chamado (HU12).
+   * PATCH /chamados/{id}/responsavel — atribui ou reatribui responsável ao chamado (HU12 / HU19).
    */
-  atribuirResponsavel(id: string, responsavelId: string): Observable<ChamadoDetalhe> {
-    const payload = {
+  atribuirResponsavel(
+    id: string,
+    responsavelId: string,
+    justificativa?: string | null,
+    versao?: number | null,
+  ): Observable<ChamadoDetalhe> {
+    const payload: Record<string, unknown> = {
       responsavel_id: responsavelId,
     };
+    if (justificativa && justificativa.trim()) {
+      payload['justificativa'] = justificativa.trim();
+    }
+    if (versao !== null && versao !== undefined) {
+      payload['versao'] = versao;
+    }
     return this.http
       .patch<ApiResponse<ChamadoDetalheApiResponse | ChamadoDetalhe>>(
         `${this.baseUrl}/${id}/responsavel`,

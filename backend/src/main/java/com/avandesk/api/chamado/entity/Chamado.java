@@ -15,6 +15,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 import com.avandesk.api.catalogo.entity.Categoria;
 import com.avandesk.api.catalogo.entity.SistemaEquipamento;
 import com.avandesk.api.unidade.entity.Unidade;
@@ -36,9 +37,15 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Chamado {
 
+    public static final int MINIMO_JUSTIFICATIVA_REATRIBUICAO = 15;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Version
+    @Column(nullable = false)
+    private Long versao;
 
     @Column(nullable = false, updatable = false)
     private String codigo;
@@ -116,6 +123,32 @@ public class Chamado {
         if (this.primeiraRespostaEm == null) {
             this.primeiraRespostaEm = instante;
         }
+    }
+
+    /**
+     * Atribui ou reatribui o responsável do chamado (HU12 / HU19).
+     * Exige justificativa com mínimo de 15 caracteres sempre que o chamado já possuir um responsável.
+     */
+    public Usuario atribuirResponsavel(Usuario novoResponsavel, String justificativa) {
+        if (this.status.encerrado()) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "Não é possível atribuir um chamado com status %s.".formatted(this.status));
+        }
+        Usuario anterior = this.responsavel;
+        if (anterior != null && anterior.getId().equals(novoResponsavel.getId())) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "O chamado já está com este responsável.");
+        }
+        if (anterior != null) {
+            String texto = justificativa == null ? "" : justificativa.trim();
+            if (texto.length() < MINIMO_JUSTIFICATIVA_REATRIBUICAO) {
+                throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                    "A reatribuição de um chamado já atribuído exige justificativa com no mínimo %d caracteres."
+                        .formatted(MINIMO_JUSTIFICATIVA_REATRIBUICAO));
+            }
+        }
+        this.responsavel = novoResponsavel;
+        return anterior;
     }
 
     @Column(name = "resolvido_em")

@@ -64,6 +64,7 @@ export type TipoEventoHistorico =
   | 'PRIORIDADE_DEFINIDA'
   | 'CHAMADO_TRIADO'
   | 'CHAMADO_ATRIBUIDO'
+  | 'CHAMADO_REATRIBUIDO'
   | 'CHAMADO_AGUARDANDO'
   | 'RETORNO_RECEBIDO'
   | 'CHAMADO_ESCALADO'
@@ -185,6 +186,7 @@ export interface ChamadoDetalheApiResponse {
   registros_contato: RegistroContatoApiResponse[];
   escalonamentos?: EscalonamentoApiResponse[];
   historico: EventoHistoricoApiResponse[];
+  versao?: number;
 }
 
 /**
@@ -299,6 +301,7 @@ export interface ChamadoDetalhe {
   origem_dado?: OrigemDado;
   chamado_principal?: ChamadoReferencia | null;
   chamados_mesclados?: ChamadoReferencia[];
+  versao?: number;
 }
 
 /**
@@ -432,10 +435,12 @@ export interface TotalChamadosPorResponsavel {
   total: number;
 }
 
-/** Payload para atribuir/assumir responsável (HU12). */
+/** Payload para atribuir/assumir responsável (HU12 / HU19). */
 export interface ResponsavelRequest {
   responsavel_id: string;
   responsavelId?: string;
+  justificativa?: string | null;
+  versao?: number | null;
 }
 
 /** Payload para atualizar status do chamado (HU12). */

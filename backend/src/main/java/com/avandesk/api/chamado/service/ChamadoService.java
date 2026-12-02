@@ -184,22 +184,37 @@ public class ChamadoService {
 
     @Transactional
     public ChamadoDetalheResponse atribuirResponsavel(UUID id, UUID responsavelId) {
+        return atribuirResponsavel(id, responsavelId, null, null);
+    }
+
+    @Transactional
+    public ChamadoDetalheResponse atribuirResponsavel(
+        UUID id, UUID responsavelId, String justificativa, Long versaoEsperada
+    ) {
         Chamado chamado = buscarParaDetalhe(id);
-        if (chamado.getStatus().encerrado()) {
-            throw new OperacaoNaoPermitidaException(
-                "Não é possível atribuir um chamado com status %s.".formatted(chamado.getStatus()));
+        if (versaoEsperada != null && !versaoEsperada.equals(chamado.getVersao())) {
+            Usuario donoAtual = chamado.getResponsavel();
+            if (donoAtual != null) {
+                throw new com.avandesk.api.core.exception.ConflitoException(
+                    "Este chamado já foi assumido por %s.".formatted(donoAtual.getNome()));
+            }
+            throw new com.avandesk.api.core.exception.ConflitoException(
+                "Este chamado foi atualizado por outro usuário. Recarregue a página e tente novamente.");
         }
         Usuario responsavel = usuarioService.obterAnalistaAtivo(responsavelId);
-        Usuario anterior = chamado.getResponsavel();
-        if (anterior != null && anterior.getId().equals(responsavel.getId())) {
-            throw new OperacaoNaoPermitidaException("O chamado já está com este responsável.");
-        }
+        Usuario anterior = chamado.atribuirResponsavel(responsavel, justificativa);
         Usuario autor = usuarioLogadoService.obterUsuarioLogado();
 
-        chamado.setResponsavel(responsavel);
         registrarPrimeiraResposta(chamado);
-        eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_ATRIBUIDO, autor,
-            dadosDaAtribuicao(responsavel, anterior));
+        chamadoRepository.flush();
+
+        if (anterior != null) {
+            eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_REATRIBUIDO, autor,
+                dadosDaReatribuicao(responsavel, anterior, justificativa.trim()));
+        } else {
+            eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_ATRIBUIDO, autor,
+                dadosDaAtribuicao(responsavel, null));
+        }
 
         return montarDetalhe(chamado);
     }
@@ -402,6 +417,14 @@ public class ChamadoService {
             dados.put("responsavel_anterior_id", anterior.getId().toString());
             dados.put("responsavel_anterior_nome", anterior.getNome());
         }
+        return dados;
+    }
+
+    private static Map<String, Object> dadosDaReatribuicao(
+        Usuario responsavel, Usuario anterior, String justificativa
+    ) {
+        Map<String, Object> dados = dadosDaAtribuicao(responsavel, anterior);
+        dados.put("justificativa", justificativa);
         return dados;
     }
 

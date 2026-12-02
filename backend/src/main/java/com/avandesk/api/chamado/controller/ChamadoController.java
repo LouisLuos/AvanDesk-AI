@@ -115,13 +115,17 @@ public class ChamadoController {
     }
 
     @PatchMapping("/{id}/responsavel")
-    @Operation(summary = "Assume ou reatribui o chamado (HU12)",
+    @Operation(summary = "Assume ou reatribui o chamado (HU12 / HU19)",
         description = "Para assumir, mande o próprio id. Só analista de suporte ativo pode ser responsável. "
-            + "Grava CHAMADO_ATRIBUIDO. Responde 200 com o detalhe; 404 para chamado ou usuário inexistente; "
-            + "422 para usuário de outro perfil ou inativo, mesmo responsável ou chamado encerrado.")
+            + "Na primeira atribuição grava CHAMADO_ATRIBUIDO; na reatribuição exige justificativa (mín. 15 caracteres) "
+            + "e grava CHAMADO_REATRIBUIDO. Responde 200 com o detalhe; 404 para chamado ou usuário inexistente; "
+            + "409 em colisão simultânea (@Version) ou versão desatualizada; 422 para perfil inválido, mesmo responsável, "
+            + "chamado encerrado ou ausência de justificativa na reatribuição.")
     public ResponseEntity<ApiResponse<ChamadoDetalheResponse>> atribuirResponsavel(
         @PathVariable UUID id, @Valid @RequestBody ResponsavelRequest request) {
-        ChamadoDetalheResponse chamado = chamadoService.atribuirResponsavel(id, request.responsavelId());
+        ChamadoDetalheResponse chamado = request.justificativa() == null && request.versao() == null
+            ? chamadoService.atribuirResponsavel(id, request.responsavelId())
+            : chamadoService.atribuirResponsavel(id, request.responsavelId(), request.justificativa(), request.versao());
         return ResponseEntity.ok(ApiResponse.sucesso(HttpStatus.OK, "Responsável atribuído com sucesso", chamado));
     }
 

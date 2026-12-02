@@ -140,7 +140,7 @@ export class NovoChamado implements OnInit {
       [Validators.required, Validators.minLength(10), Validators.maxLength(LIMITE_DESCRICAO)],
     ],
     prioridade: ['TRIAGEM' as OpcaoPrioridade],
-    atribuirAMim: [true],
+    atribuirAMim: [false],
   });
 
   private readonly valores = toSignal(this.form.valueChanges, {
