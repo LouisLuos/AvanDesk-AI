@@ -563,8 +563,16 @@ export class DetalheChamado implements OnInit {
       });
   }
 
+  /** Estado do modal de reatribuição com justificativa obrigatória (HU19). */
+  protected readonly modalReatribuicaoAberto = signal(false);
+  protected readonly justificativaReatribuicao = signal('');
+  protected readonly justificativaReatribuicaoValida = computed(
+    () => this.justificativaReatribuicao().trim().length >= 15,
+  );
+
   /**
-   * Assume a responsabilidade do chamado para o analista logado (HU12).
+   * Assume a responsabilidade do chamado para o analista logado (HU12 / HU19).
+   * Se o chamado já possuir responsável, abre o modal exigindo justificativa (mín. 15 caracteres).
    */
   protected assumirChamado(): void {
     const u = this.usuarioLogado();
@@ -573,21 +581,61 @@ export class DetalheChamado implements OnInit {
       return;
     }
 
-    const id = this.idChamado();
-    if (!id) return;
+    if (this.chamado()?.responsavel) {
+      this.justificativaReatribuicao.set('');
+      this.modalReatribuicaoAberto.set(true);
+      return;
+    }
 
+    this.executarAtribuicao(null);
+  }
+
+  protected fecharModalReatribuicao(): void {
+    this.modalReatribuicaoAberto.set(false);
+    this.justificativaReatribuicao.set('');
+  }
+
+  protected confirmarReatribuicao(): void {
+    if (!this.justificativaReatribuicaoValida()) {
+      this.toast.erro('Informe uma justificativa com no mínimo 15 caracteres para reatribuir o chamado.');
+      return;
+    }
+    this.executarAtribuicao(this.justificativaReatribuicao().trim());
+  }
+
+  private executarAtribuicao(justificativa: string | null): void {
+    const u = this.usuarioLogado();
+    const id = this.idChamado();
+    if (!u || !id) return;
+
+    const versao = this.chamado()?.versao ?? null;
     this.salvando.set(true);
-    this.chamadoService
-      .atribuirResponsavel(id, u.id)
+    const chamada =
+      justificativa !== null || versao !== null
+        ? this.chamadoService.atribuirResponsavel(id, u.id, justificativa, versao)
+        : this.chamadoService.atribuirResponsavel(id, u.id);
+
+    chamada
       .pipe(finalize(() => this.salvando.set(false)))
       .subscribe({
         next: (dadosAtualizados) => {
           this.chamado.set(dadosAtualizados);
-          this.toast.sucesso('Você assumiu o chamado com sucesso!');
+          this.modalReatribuicaoAberto.set(false);
+          this.justificativaReatribuicao.set('');
+          this.toast.sucesso(
+            justificativa
+              ? 'Chamado reatribuído para você com sucesso!'
+              : 'Você assumiu o chamado com sucesso!',
+          );
         },
         error: (err) => {
           const msgApi = extrairMensagensErro(err)[0] ?? 'Erro ao assumir o chamado.';
           this.toast.erro(msgApi);
+          if (err?.status === 409) {
+            this.modalReatribuicaoAberto.set(false);
+            this.justificativaReatribuicao.set('');
+            this.carregarDetalhes();
+          }
         },
       });
   }

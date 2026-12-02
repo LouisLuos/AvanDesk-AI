@@ -53,6 +53,7 @@ const ESTILO_DOT_EVENTO: Record<TipoEventoHistorico | string, string> = {
   PRIORIDADE_DEFINIDA: 'bg-[#dc2626]',
   CHAMADO_TRIADO: 'bg-[#14b8a6]',
   CHAMADO_ATRIBUIDO: 'bg-[#2d5bff]',
+  CHAMADO_REATRIBUIDO: 'bg-[#f59e0b]',
   STATUS_ALTERADO: 'bg-[#0ea5e9]',
   CHAMADO_AGUARDANDO: 'bg-[#f0a202]',
   RETORNO_RECEBIDO: 'bg-[#0ea5e9]',
@@ -243,6 +244,7 @@ export function mapearChamadoDetalhe(
     origem_dado: entrada.origem_dado,
     chamado_principal: entrada.chamado_principal ?? null,
     chamados_mesclados: entrada.chamados_mesclados ?? [],
+    versao: entrada.versao,
   };
 }
 
@@ -381,6 +383,23 @@ function construirTextoEvento(
       return {
         titulo: responsavelNome ? `Atribuído a ${responsavelNome}` : 'Responsável atribuído',
         descricao: sufixoAutor,
+      };
+    }
+
+    case 'CHAMADO_REATRIBUIDO': {
+      const novo = detalhes['responsavel_nome'] as string | undefined;
+      const anterior = detalhes['responsavel_anterior_nome'] as string | undefined;
+      const justificativa = detalhes['justificativa'] as string | undefined;
+      const titulo =
+        anterior && novo
+          ? `Reatribuído de ${anterior} para ${novo}`
+          : novo
+            ? `Reatribuído para ${novo}`
+            : 'Chamado reatribuído';
+      const partes = [justificativa ? `Justificativa: ${justificativa}` : '', sufixoAutor].filter(Boolean);
+      return {
+        titulo,
+        descricao: partes.join(' · '),
       };
     }
 
