@@ -68,6 +68,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return responder(HttpStatus.CONFLICT, "Conflito", List.of(ex.getMessage()));
     }
 
+    @ExceptionHandler(TipoArquivoNaoSuportadoException.class)
+    public ResponseEntity<ApiResponse<Void>> tratarTipoArquivoNaoSuportado(TipoArquivoNaoSuportadoException ex) {
+        return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de arquivo não suportado", List.of(ex.getMessage()));
+    }
+
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ApiResponse<Void>> tratarConflitoConcorrencia(Exception ex) {
         logger.warn("Conflito de concorrência otimista detectado: " + ex.getMessage());

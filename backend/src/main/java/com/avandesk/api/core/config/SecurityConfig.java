@@ -120,6 +120,7 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers(ROTAS_PUBLICAS_DA_CONTA.toArray(String[]::new)).permitAll()
                 .requestMatchers("/api/v1/auth/me", "/auth/me").authenticated()
+                .requestMatchers("/api/v1/chamados/*/anexos", "/api/v1/chamados/*/anexos/**", "/api/v1/anexos/**").authenticated()
                 .anyRequest().hasAnyRole(PerfilUsuario.PERFIS_DA_EQUIPE)
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
