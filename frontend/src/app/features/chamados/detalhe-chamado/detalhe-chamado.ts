@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnDestroy,
   OnInit,
   computed,
   inject,
@@ -14,6 +15,7 @@ import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
+  AnexoApiResponse,
   CANAIS_ORIGEM,
   CanalOrigem,
   ChamadoDetalhe,
@@ -49,7 +51,7 @@ const TAMANHO_MINIMO_JUSTIFICATIVA_ENCERRAMENTO = 15;
   templateUrl: './detalhe-chamado.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DetalheChamado implements OnInit {
+export class DetalheChamado implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly chamadoService = inject(ChamadoService);
   private readonly authService = inject(AuthService);
@@ -75,6 +77,27 @@ export class DetalheChamado implements OnInit {
   protected readonly prioridadeManual = signal<PrioridadeChamado | null>(null);
   protected readonly justificativaPrioridade = signal('');
   protected readonly salvandoPrioridade = signal(false);
+
+  // Estados da Galeria Oculta de Anexos e Auditoria (HU21 / RN06 / M12)
+  protected readonly anexosChamado = signal<AnexoApiResponse[]>([]);
+  protected readonly anexoParaConfirmar = signal<AnexoApiResponse | null>(null);
+  protected readonly carregandoAnexoId = signal<string | null>(null);
+  protected readonly enviandoAnexo = signal(false);
+  protected readonly anexosRevelados = signal<Record<string, { url: string; mimeType: string; nome: string }>>({});
+
+  protected readonly podeVisualizarAnexos = computed<boolean>(() => {
+    const perfil = this.authService.usuario()?.perfil;
+    return perfil === 'ANALISTA_SUPORTE' || perfil === 'SOLICITANTE';
+  });
+
+  protected readonly podeAnexarNoDetalhe = computed<boolean>(() => {
+    const perfil = this.authService.usuario()?.perfil;
+    return (
+      !this.chamadoEncerrado() &&
+      this.anexosChamado().length < 5 &&
+      (perfil === 'ANALISTA_SUPORTE' || perfil === 'ADMIN' || perfil === 'SOLICITANTE')
+    );
+  });
 
   protected readonly somaNotas = computed<number>(() => {
     return this.severidade() + this.urgencia() + this.impacto();
@@ -532,6 +555,10 @@ export class DetalheChamado implements OnInit {
     this.carregarDetalhes();
   }
 
+  ngOnDestroy(): void {
+    Object.values(this.anexosRevelados()).forEach((item) => URL.revokeObjectURL(item.url));
+  }
+
   protected carregarDetalhes(): void {
     const id = this.idChamado();
     if (!id) {
@@ -550,6 +577,7 @@ export class DetalheChamado implements OnInit {
         next: (dados) => {
           this.chamado.set(dados);
           this.inicializarMatriz(dados);
+          this.carregarAnexos(id);
         },
         error: (err) => {
           const msgApi = extrairMensagensErro(err)[0];
@@ -1342,6 +1370,118 @@ export class DetalheChamado implements OnInit {
         },
         error: (err) => {
           const msg = extrairMensagensErro(err)[0] ?? 'Erro ao salvar prioridade.';
+          this.toast.erro(msg);
+        },
+      });
+  }
+
+  // ==================== Anexos / Evidências (HU21 / RN06 / M12) ====================
+
+  protected carregarAnexos(chamadoId: string): void {
+    this.chamadoService.listarAnexos(chamadoId).subscribe({
+      next: (lista) => this.anexosChamado.set(lista),
+      error: () => this.anexosChamado.set([]),
+    });
+  }
+
+  protected formatarTamanhoBytes(bytes: number): string {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  protected ehImagemAnexo(mimeType: string): boolean {
+    return mimeType.startsWith('image/');
+  }
+
+  protected solicitarVisualizacaoAnexo(anexo: AnexoApiResponse): void {
+    if (!this.podeVisualizarAnexos()) {
+      this.toast.erro(
+        'Acesso negado (RN06): apenas analistas de suporte e o solicitante autor podem visualizar evidências.',
+      );
+      return;
+    }
+    this.anexoParaConfirmar.set(anexo);
+  }
+
+  protected cancelarVisualizacaoAnexo(): void {
+    this.anexoParaConfirmar.set(null);
+  }
+
+  protected confirmarVisualizacaoAnexo(): void {
+    const anexo = this.anexoParaConfirmar();
+    if (!anexo) return;
+
+    this.carregandoAnexoId.set(anexo.id);
+    this.anexoParaConfirmar.set(null);
+
+    this.chamadoService
+      .obterConteudoAnexo(anexo.id)
+      .pipe(finalize(() => this.carregandoAnexoId.set(null)))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          if (this.ehImagemAnexo(anexo.mime_type)) {
+            this.anexosRevelados.update((atual) => {
+              const anterior = atual[anexo.id];
+              if (anterior) URL.revokeObjectURL(anterior.url);
+              return { ...atual, [anexo.id]: { url, mimeType: anexo.mime_type, nome: anexo.nome_original } };
+            });
+          } else {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = anexo.nome_original;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          }
+          this.toast.sucesso('Visualização auditada (ANEXO_VISUALIZADO) registrada no histórico.');
+          this.carregarDetalhes();
+        },
+        error: (err) => {
+          if (err?.status === 403) {
+            this.toast.erro(
+              'Acesso negado (RN06): seu perfil não tem permissão para visualizar ou baixar anexos.',
+            );
+          } else {
+            const msg = extrairMensagensErro(err)[0] ?? 'Não foi possível carregar a evidência.';
+            this.toast.erro(msg);
+          }
+        },
+      });
+  }
+
+  protected ocultarAnexoRevelado(anexoId: string): void {
+    this.anexosRevelados.update((atual) => {
+      const alvo = atual[anexoId];
+      if (alvo) URL.revokeObjectURL(alvo.url);
+      const copia = { ...atual };
+      delete copia[anexoId];
+      return copia;
+    });
+  }
+
+  protected aoAnexarNoDetalhe(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    const chamadoId = this.idChamado();
+    if (!arquivo || !chamadoId) return;
+
+    if (arquivo.size > 5 * 1024 * 1024) {
+      this.toast.erro(`"${arquivo.name}" ultrapassa o limite máximo de 5 MB.`);
+      return;
+    }
+
+    this.enviandoAnexo.set(true);
+    this.chamadoService
+      .uploadAnexo(chamadoId, arquivo)
+      .pipe(finalize(() => this.enviandoAnexo.set(false)))
+      .subscribe({
+        next: (salvo) => {
+          this.anexosChamado.update((lista) => [...lista, salvo]);
+          this.toast.sucesso(`Anexo "${salvo.nome_original}" enviado com sucesso.`);
+        },
+        error: (err) => {
+          const msg = extrairMensagensErro(err)[0] ?? 'Arquivo rejeitado pela validação de segurança.';
           this.toast.erro(msg);
         },
       });

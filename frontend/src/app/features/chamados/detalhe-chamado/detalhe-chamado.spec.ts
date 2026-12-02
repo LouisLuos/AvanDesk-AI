@@ -99,6 +99,7 @@ describe('DetalheChamado Component & Integração HU02 / HU05', () => {
     chamadoService = TestBed.inject(ChamadoService);
     toastService = TestBed.inject(ToastService);
     httpMock = TestBed.inject(HttpTestingController);
+    vi.spyOn(chamadoService, 'listarAnexos').mockReturnValue(of([]));
   });
 
   afterEach(() => {

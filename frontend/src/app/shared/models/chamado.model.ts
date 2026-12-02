@@ -249,6 +249,17 @@ export interface RelatoVinculadoItem {
   vinculadoPor: string;
 }
 
+export interface AnexoApiResponse {
+  id: string;
+  chamado_id: string;
+  nome_original: string;
+  mime_type: string;
+  tamanho_bytes: number;
+  hash_sha256: string;
+  enviado_por_nome?: string | null;
+  criado_em: string;
+}
+
 export interface ItemSlaDetalhe {
   etapa: string;
   meta: string;

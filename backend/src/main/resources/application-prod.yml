@@ -60,3 +60,9 @@ nexo:
     validade-token-verificacao: ${NEXO_SOLICITANTES_VALIDADE_TOKEN:PT24H}
     intervalo-reenvio: ${NEXO_SOLICITANTES_INTERVALO_REENVIO:PT60S}
     url-verificacao: ${NEXO_SOLICITANTES_URL_VERIFICACAO}
+  storage:
+    provider: ${NEXO_STORAGE_PROVIDER:supabase}
+    bucket: ${SUPABASE_STORAGE_BUCKET:chamados-anexos}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    local-dir: ${NEXO_STORAGE_LOCAL_DIR:/tmp/nexo-anexos}
