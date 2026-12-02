@@ -8,6 +8,7 @@ import com.avandesk.api.chamado.dto.ChamadoReferenciaResponse;
 import com.avandesk.api.chamado.dto.ChamadoRequest;
 import com.avandesk.api.chamado.dto.ChamadoResponse;
 import com.avandesk.api.chamado.dto.PrioridadeRequest;
+import com.avandesk.api.chamado.dto.RegistroContatoRequest;
 import com.avandesk.api.chamado.dto.ResolucaoRequest;
 import com.avandesk.api.chamado.dto.SolicitanteRequest;
 import com.avandesk.api.chamado.dto.StatusRequest;
@@ -589,6 +590,27 @@ class ChamadoServiceTest {
         assertEquals("Placa lógica da impressora substituída.", detalhe.resolucao());
         assertEquals("Curto na controladora USB.", detalhe.causaRaiz());
         assertTrue(detalhe.possivelRecorrencia());
+    }
+
+    @Test
+    void deveNotificarEmailQuandoAnalistaEnviaMensagemPublicaENaoNotificarEmNotaInterna() {
+        Chamado chamado = chamadoParaDetalhe(StatusChamado.EM_ATENDIMENTO);
+        when(usuarioLogadoService.obterUsuarioLogado()).thenReturn(autor);
+        when(registroContatoRepository.save(any(RegistroContato.class))).thenAnswer(inv -> {
+            RegistroContato c = inv.getArgument(0);
+            c.setId(UUID.randomUUID());
+            return c;
+        });
+
+        chamadoService.registrarContato(chamado.getId(), new RegistroContatoRequest(
+            CanalOrigem.PORTAL, DirecaoContato.ENVIADO, "Nota interna da equipe TI.", null, null, null, true));
+        verify(eventoHistoricoService, org.mockito.Mockito.never()).notificarMensagemPublica(any(), any());
+        assertNull(chamado.getPrimeiraRespostaEm());
+
+        chamadoService.registrarContato(chamado.getId(), new RegistroContatoRequest(
+            CanalOrigem.PORTAL, DirecaoContato.ENVIADO, "Consegue reiniciar o equipamento?", null, null, null, false));
+        verify(eventoHistoricoService).notificarMensagemPublica(eq(chamado), any(UUID.class));
+        assertNotNull(chamado.getPrimeiraRespostaEm());
     }
 
     // ---------- apoio ----------

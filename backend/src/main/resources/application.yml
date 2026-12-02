@@ -65,6 +65,7 @@ nexo:
       habilitado: true
       remetente: nao-responda@lumen.local
       intervalo-reenvio: PT1M
+      url-portal: http://localhost:4200
   solicitantes:
     restringir-dominio-email: false
     dominios-permitidos: lumen.local,lumen.com.br

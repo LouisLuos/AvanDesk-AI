@@ -1,0 +1,14 @@
+[# th:if="${nome != null}"]Olá, [(${nome})].[/][# th:unless="${nome != null}"]Olá.[/]
+
+Você recebeu uma nova mensagem da equipe de suporte no seu chamado.
+
+Chamado: [(${codigo})]
+Unidade: [(${unidade})]
+Status atual: [(${statusNovo})]
+Atualizado em: [(${atualizadoEm})]
+
+[(${orientacao})]
+
+Responder no portal: [(${deepLink})]
+
+Esta é uma mensagem automática do Nexo. Para responder, acesse o link acima.

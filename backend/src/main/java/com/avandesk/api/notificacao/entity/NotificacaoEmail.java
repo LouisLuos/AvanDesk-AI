@@ -88,6 +88,10 @@ public class NotificacaoEmail {
         return new NotificacaoEmail(chamado, ModeloNotificacao.MUDANCA_STATUS, anterior, agora, reenvioSeNaoSair);
     }
 
+    public static NotificacaoEmail deNovaMensagem(Chamado chamado, Instant agora, Instant reenvioSeNaoSair) {
+        return new NotificacaoEmail(chamado, ModeloNotificacao.NOVA_MENSAGEM, null, agora, reenvioSeNaoSair);
+    }
+
     private NotificacaoEmail(Chamado chamado, ModeloNotificacao modelo, StatusChamado anterior, Instant agora,
                              Instant reenvioSeNaoSair) {
         this.chamado = chamado;

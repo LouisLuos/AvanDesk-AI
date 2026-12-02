@@ -438,6 +438,24 @@
           </div>
         </section>
 
+        <!-- Container Dedicado: Chat em Thread com o Solicitante (HU18) -->
+        <section id="card-chat-solicitante" aria-label="Conversa com o solicitante">
+          <app-chat-thread
+            [mensagens]="mensagensChat()"
+            perfil="ANALISTA"
+            titulo="Conversa com o Solicitante (Portal Web)"
+            subtitulo="Mensagens públicas vão para o Portal e disparam e-mail; notas internas ficam visíveis apenas para a TI."
+            [bloqueado]="chamadoEncerrado() || item.status === 'MESCLADO'"
+            [mensagemBloqueio]="'Chamado ' + rotuloStatus(item.status).toLowerCase() + ' não aceita novas mensagens no chat.'"
+            [enviando]="enviandoChat()"
+            [permitirNotaInterna]="true"
+            [pollingAtivo]="!chamadoEncerrado() && item.status !== 'MESCLADO'"
+            placeholder="Responda ao solicitante pelo Portal Web ou salve uma nota interna para a equipe..."
+            (enviarMensagem)="enviarMensagemPeloChat($event)"
+            (atualizarThread)="recarregarChatSilencioso()"
+          />
+        </section>
+
         <!-- Card Seção Registrar Nova Mensagem/Contato (RN16 / HU13) -->
         <section class="rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs" aria-labelledby="secao-registrar-contato-titulo">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e5ec] pb-4">
@@ -693,6 +711,11 @@
                       <span class="rounded bg-[#e8edff] px-2 py-0.5 text-[11px] font-semibold text-[#1e3fcc]">
                         {{ rotuloCanal(contato.canal) }}
                       </span>
+                      @if (contato.interna) {
+                        <span class="rounded bg-[#fef3c7] px-2 py-0.5 text-[10px] font-bold text-[#92400e]">
+                          Nota interna (só TI)
+                        </span>
+                      }
                       <span class="text-[11px] font-medium text-[#4b5563]">
                         {{ rotuloDirecaoContato(contato.direcao) }}
                       </span>

@@ -20,6 +20,7 @@ const ROTULO_CANAL: Record<CanalOrigem, string> = {
   WHATSAPP: 'WhatsApp',
   EMAIL: 'E-mail',
   PRESENCIAL: 'Presencial',
+  PORTAL: 'Portal Web',
 };
 
 const ROTULO_STATUS: Record<StatusChamado, string> = {
@@ -191,6 +192,7 @@ export function mapearChamadoDetalhe(
       mascararTelefoneSolicitante(c.solicitante?.contato) ?? c.solicitante?.contato ?? '',
     registradoPor: c.registrado_por ?? null,
     chamadoOriginal: c.chamado_original ?? null,
+    interna: Boolean(c.interna),
   }));
 
   const escalonamentosApi = entrada.escalonamentos ?? [];

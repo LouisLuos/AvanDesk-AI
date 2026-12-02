@@ -40,6 +40,11 @@ public class EventoHistoricoService {
         return evento;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void notificarMensagemPublica(Chamado chamado, UUID registroContatoId) {
+        publicadorDeEventos.publishEvent(new MensagemPublicaEnviadaAoSolicitante(chamado, registroContatoId));
+    }
+
     /** Linha do tempo do chamado em ordem cronológica (do mais antigo para o mais novo). */
     @Transactional(readOnly = true)
     public List<EventoHistorico> listarDoChamado(UUID chamadoId) {

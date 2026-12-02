@@ -126,6 +126,56 @@ public class Chamado {
     }
 
     /**
+     * Quando o chamado aguarda retorno do solicitante (AGUARDANDO / SOLICITANTE) e ele responde
+     * na thread do portal, destrava o atendimento automaticamente (HU18 / T18.2).
+     *
+     * @return true se o status transitou de AGUARDANDO para EM_ATENDIMENTO.
+     */
+    public boolean destravarEsperaPorRetornoDoSolicitante() {
+        if (this.status == StatusChamado.AGUARDANDO && this.motivoEspera == MotivoEspera.SOLICITANTE) {
+            this.status = StatusChamado.EM_ATENDIMENTO;
+            this.motivoEspera = null;
+            this.esperaIniciadaEm = null;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Reabertura iniciada pelo solicitante na thread quando o problema persiste (HU18 / RN20).
+     */
+    public void reabrirPeloSolicitante(String motivo, Instant agora, java.time.Duration prazoReabertura) {
+        if (this.status != StatusChamado.RESOLVIDO) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "Só é possível reabrir um chamado que esteja com status RESOLVIDO.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "Descreva o motivo pelo qual o problema persiste para reabrir o chamado.");
+        }
+        if (this.resolvidoEm != null && agora.isAfter(this.resolvidoEm.plus(prazoReabertura))) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "O prazo de %d dias para reabrir terminou. Abra um novo chamado."
+                    .formatted(prazoReabertura.toDays()));
+        }
+        this.status = StatusChamado.REABERTO;
+        this.resolvidoEm = null;
+    }
+
+    /**
+     * Confirmação explícita de solução pelo solicitante, encerrando o chamado como FECHADO (HU18 / RN20).
+     */
+    public void confirmarSolucaoPeloSolicitante(Instant agora) {
+        if (this.status != StatusChamado.RESOLVIDO) {
+            throw new com.avandesk.api.core.exception.OperacaoNaoPermitidaException(
+                "Só é possível confirmar a solução de um chamado RESOLVIDO (status atual: %s)."
+                    .formatted(this.status));
+        }
+        this.status = StatusChamado.FECHADO;
+        this.fechadoEm = agora;
+    }
+
+    /**
      * Atribui ou reatribui o responsável do chamado (HU12 / HU19).
      * Exige justificativa com mínimo de 15 caracteres sempre que o chamado já possuir um responsável.
      */
