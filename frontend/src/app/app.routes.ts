@@ -1,5 +1,11 @@
 import { Routes } from '@angular/router';
-import { PERFIL_SOLICITANTE, PERFIS_ADMINISTRACAO, PERFIS_EQUIPE } from './core/config/perfis';
+import {
+  PERFIL_SOLICITANTE,
+  PERFIS_ADMINISTRACAO,
+  PERFIS_AREA_INTERNA,
+  PERFIS_EQUIPE,
+  PERFIS_PAINEL_METRICAS,
+} from './core/config/perfis';
 import { authGuard } from './core/guards/auth.guard';
 import { perfilGuard } from './core/guards/perfil.guard';
 
@@ -61,7 +67,7 @@ export const routes: Routes = [
   },
   {
     path: '',
-    canActivate: [authGuard, perfilGuard(PERFIS_EQUIPE)],
+    canActivate: [authGuard, perfilGuard(PERFIS_AREA_INTERNA)],
     loadComponent: () =>
       import('./layouts/main-layout/main-layout').then((m) => m.MainLayout),
     children: [
@@ -69,21 +75,33 @@ export const routes: Routes = [
       {
         path: 'chamados',
         pathMatch: 'full',
+        canActivate: [perfilGuard(PERFIS_EQUIPE)],
         title: 'Fila de Chamados | Nexo',
         loadComponent: () =>
           import('./features/chamados/fila-chamados/fila-chamados').then((m) => m.FilaChamados),
       },
       {
         path: 'chamados/novo',
+        canActivate: [perfilGuard(PERFIS_EQUIPE)],
         title: 'Registrar chamado | Nexo',
         loadComponent: () =>
           import('./features/chamados/novo-chamado/novo-chamado').then((m) => m.NovoChamado),
       },
       {
         path: 'chamados/:id',
+        canActivate: [perfilGuard(PERFIS_EQUIPE)],
         title: 'Detalhes do Chamado | Nexo',
         loadComponent: () =>
           import('./features/chamados/detalhe-chamado/detalhe-chamado').then((m) => m.DetalheChamado),
+      },
+      {
+        path: 'dashboard',
+        canActivate: [perfilGuard(PERFIS_PAINEL_METRICAS)],
+        title: 'Métricas e SLA | Nexo',
+        loadComponent: () =>
+          import('./features/dashboard/painel-metricas/painel-metricas').then(
+            (m) => m.PainelMetricas,
+          ),
       },
       {
         path: 'admin',

@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MODO_SIMULADO } from '../../core/config/modo-simulado';
-import { PERFIS_ADMINISTRACAO } from '../../core/config/perfis';
+import {
+  PERFIS_ADMINISTRACAO,
+  PERFIS_EQUIPE,
+  PERFIS_PAINEL_METRICAS,
+} from '../../core/config/perfis';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ToastContainer } from '../../shared/components/toast-container/toast-container';
@@ -9,6 +13,7 @@ import { ToastContainer } from '../../shared/components/toast-container/toast-co
 const ROTULOS_PERFIL: Record<string, string> = {
   ANALISTA_SUPORTE: 'Analista de suporte',
   LIDERANCA_TI: 'Liderança de TI',
+  GESTOR_UNIDADE: 'Gestor de unidade',
 };
 
 @Component({
@@ -34,12 +39,15 @@ export class MainLayout {
     };
   });
 
-  /** A Administração só aparece para os perfis que o perfilGuard deixa entrar. */
+  /** Exibe apenas os itens de navegação autorizados para o perfil logado. */
   protected readonly menu = computed(() => {
     const perfil = this.authService.usuario()?.perfil;
+    const veFila = this.modoSimulado || (!!perfil && PERFIS_EQUIPE.includes(perfil));
+    const veMetricas = this.modoSimulado || (!!perfil && PERFIS_PAINEL_METRICAS.includes(perfil));
     const veAdministracao = this.modoSimulado || (!!perfil && PERFIS_ADMINISTRACAO.includes(perfil));
     return [
-      { rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' },
+      ...(veFila ? [{ rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' }] : []),
+      ...(veMetricas ? [{ rotulo: 'Métricas & SLA', rota: '/dashboard', id: 'nav-metricas-sla' }] : []),
       ...(veAdministracao ? [{ rotulo: 'Administração', rota: '/admin', id: 'nav-administracao' }] : []),
     ];
   });
