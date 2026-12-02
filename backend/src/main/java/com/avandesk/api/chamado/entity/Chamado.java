@@ -45,7 +45,7 @@ public class Chamado {
 
     @Version
     @Column(nullable = false)
-    private Long versao = 0L;
+    private Long versao;
 
     @Column(nullable = false, updatable = false)
     private String codigo;
