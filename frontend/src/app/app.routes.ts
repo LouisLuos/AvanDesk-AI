@@ -29,10 +29,35 @@ export const routes: Routes = [
   },
   {
     path: 'solicitante',
-    title: 'Minha conta | Nexo',
     canActivate: [authGuard, perfilGuard([PERFIL_SOLICITANTE])],
     loadComponent: () =>
-      import('./features/conta/inicio-solicitante/inicio-solicitante').then((m) => m.InicioSolicitante),
+      import('./layouts/solicitante-layout/solicitante-layout').then((m) => m.SolicitanteLayout),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'chamados' },
+      {
+        path: 'chamados',
+        pathMatch: 'full',
+        title: 'Meus Chamados | Nexo',
+        loadComponent: () =>
+          import('./features/solicitante/meus-chamados/meus-chamados').then((m) => m.MeusChamados),
+      },
+      {
+        path: 'chamados/novo',
+        title: 'Abrir Chamado | Nexo',
+        loadComponent: () =>
+          import('./features/solicitante/novo-chamado/solicitante-novo-chamado').then(
+            (m) => m.SolicitanteNovoChamado,
+          ),
+      },
+      {
+        path: 'chamados/:id',
+        title: 'Conversa do Chamado | Nexo',
+        loadComponent: () =>
+          import('./features/solicitante/detalhe-chamado/solicitante-detalhe-chamado').then(
+            (m) => m.SolicitanteDetalheChamado,
+          ),
+      },
+    ],
   },
   {
     path: '',

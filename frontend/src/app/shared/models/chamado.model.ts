@@ -1,7 +1,7 @@
 /**
  * Chamado (HU01, HU02, HU05) — conforme docs/openapi-mvp.yaml.
  */
-export type CanalOrigem = 'LIGACAO' | 'PRESENCIAL' | 'WHATSAPP' | 'EMAIL';
+export type CanalOrigem = 'LIGACAO' | 'PRESENCIAL' | 'WHATSAPP' | 'EMAIL' | 'PORTAL';
 
 export const CANAIS_ORIGEM: ReadonlyArray<{ valor: CanalOrigem; rotulo: string }> = [
   { valor: 'LIGACAO', rotulo: 'Ligação' },
@@ -104,6 +104,7 @@ export interface RegistroContatoApiResponse {
   };
   registrado_por?: string | null;
   chamado_original?: ChamadoReferencia | null;
+  interna?: boolean;
 }
 
 export interface ResolucaoRequest {
@@ -217,6 +218,17 @@ export interface RegistroContatoDetalhe {
   solicitanteContato: string;
   registradoPor?: string | null;
   chamadoOriginal?: ChamadoReferencia | null;
+  interna?: boolean;
+}
+
+export interface MensagemChatItem {
+  id: string;
+  canal: CanalOrigem;
+  direcao: DirecaoContato;
+  conteudo: string;
+  dataHoraLocal: string;
+  autorNome: string;
+  interna?: boolean;
 }
 
 export interface EscalonamentoDetalhe {
@@ -471,6 +483,7 @@ export interface RegistroContatoRequest {
   ocorrido_em?: string;
   solicitante?: Solicitante;
   identificador_externo?: string;
+  interna?: boolean;
 }
 
 export interface PrioridadeRequest {

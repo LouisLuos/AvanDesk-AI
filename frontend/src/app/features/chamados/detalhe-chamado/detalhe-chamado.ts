@@ -25,6 +25,7 @@ import {
   EscalonamentoRequest,
   FechamentoRequest,
   ItemVerificacao,
+  MensagemChatItem,
   MotivoEspera,
   PrioridadeChamado,
   PrioridadeRequest,
@@ -36,6 +37,7 @@ import {
   VerificacaoEncerramento,
 } from '../../../shared/models/chamado.model';
 import { extrairMensagensErro } from '../../../shared/utils/api-error';
+import { ChatThreadComponent } from '../../../shared/components/chat-thread/chat-thread';
 import {
   emailValido,
   normalizarEmail,
@@ -47,7 +49,7 @@ const TAMANHO_MINIMO_JUSTIFICATIVA_ENCERRAMENTO = 15;
 
 @Component({
   selector: 'app-detalhe-chamado',
-  imports: [RouterLink],
+  imports: [RouterLink, ChatThreadComponent],
   templateUrl: './detalhe-chamado.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -83,7 +85,25 @@ export class DetalheChamado implements OnInit, OnDestroy {
   protected readonly anexoParaConfirmar = signal<AnexoApiResponse | null>(null);
   protected readonly carregandoAnexoId = signal<string | null>(null);
   protected readonly enviandoAnexo = signal(false);
+  protected readonly enviandoChat = signal(false);
   protected readonly anexosRevelados = signal<Record<string, { url: string; mimeType: string; nome: string }>>({});
+
+  protected readonly mensagensChat = computed<MensagemChatItem[]>(() => {
+    const item = this.chamado();
+    if (!item?.registrosContato?.length) return [];
+    return item.registrosContato.map((c) => ({
+      id: c.id,
+      canal: c.canal,
+      direcao: c.direcao,
+      conteudo: c.conteudo,
+      dataHoraLocal: c.dataHoraLocal,
+      autorNome:
+        c.direcao === 'RECEBIDO'
+          ? c.solicitanteNome
+          : c.registradoPor?.trim() || 'Equipe de Suporte',
+      interna: Boolean(c.interna),
+    }));
+  });
 
   protected readonly podeVisualizarAnexos = computed<boolean>(() => {
     const perfil = this.authService.usuario()?.perfil;
@@ -1264,6 +1284,7 @@ export class DetalheChamado implements OnInit, OnDestroy {
       WHATSAPP: 'WhatsApp',
       EMAIL: 'E-mail',
       PRESENCIAL: 'Presencial',
+      PORTAL: 'Portal Web',
     };
     return rotulos[canal] ?? canal;
   }
@@ -1485,5 +1506,46 @@ export class DetalheChamado implements OnInit, OnDestroy {
           this.toast.erro(msg);
         },
       });
+  }
+
+  // ==================== Chat com o Solicitante (HU18) ====================
+
+  protected enviarMensagemPeloChat(evento: { conteudo: string; interna: boolean }): void {
+    const id = this.idChamado();
+    if (!id || this.chamadoEncerrado()) return;
+
+    this.enviandoChat.set(true);
+    this.chamadoService
+      .registrarContato(id, {
+        canal: 'PORTAL',
+        direcao: 'ENVIADO',
+        conteudo: evento.conteudo,
+        interna: evento.interna,
+      })
+      .pipe(finalize(() => this.enviandoChat.set(false)))
+      .subscribe({
+        next: (dados) => {
+          this.chamado.set(dados);
+          this.toast.sucesso(
+            evento.interna
+              ? 'Nota interna salva (visível apenas para a TI).'
+              : 'Mensagem enviada ao solicitante via Portal Web.',
+          );
+        },
+        error: (err) => {
+          const msg = extrairMensagensErro(err)[0] ?? 'Erro ao enviar mensagem.';
+          this.toast.erro(msg);
+        },
+      });
+  }
+
+  protected recarregarChatSilencioso(): void {
+    const id = this.idChamado();
+    if (!id) return;
+    this.chamadoService.buscarPorId(id).subscribe({
+      next: (dados) => {
+        this.chamado.set(dados);
+      },
+    });
   }
 }
