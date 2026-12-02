@@ -140,7 +140,7 @@ describe('NovoChamado', () => {
       const valor = component['form'].getRawValue();
       expect(valor.canalOrigem).toBe('LIGACAO');
       expect(valor.prioridade).toBe('TRIAGEM');
-      expect(valor.atribuirAMim).toBe(true);
+      expect(valor.atribuirAMim).toBe(false);
     });
 
     it('deve começar sem categoria nem sistema escolhidos, para o analista escolher', () => {
