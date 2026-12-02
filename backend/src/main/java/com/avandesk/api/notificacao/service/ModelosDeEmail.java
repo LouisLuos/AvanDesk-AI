@@ -3,10 +3,11 @@ package com.avandesk.api.notificacao.service;
 import com.avandesk.api.chamado.entity.Chamado;
 import com.avandesk.api.chamado.entity.MotivoEspera;
 import com.avandesk.api.chamado.entity.StatusChamado;
+import com.avandesk.api.notificacao.config.NotificacaoEmailProperties;
 import com.avandesk.api.notificacao.entity.ModeloNotificacao;
 import com.avandesk.api.notificacao.entity.NotificacaoEmail;
 import com.avandesk.api.notificacao.port.MensagemEmail;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -19,7 +20,6 @@ import java.util.Map;
 import static com.avandesk.api.notificacao.service.MotorDeModelosEmail.PORTUGUES;
 
 @Component
-@RequiredArgsConstructor
 public class ModelosDeEmail {
 
     private static final ZoneId FUSO = ZoneId.of("America/Recife");
@@ -39,11 +39,27 @@ public class ModelosDeEmail {
     }
 
     private final MotorDeModelosEmail motor;
+    private final String urlPortal;
+
+    public ModelosDeEmail(MotorDeModelosEmail motor) {
+        this(motor, "http://localhost:4200");
+    }
+
+    @Autowired
+    public ModelosDeEmail(MotorDeModelosEmail motor, NotificacaoEmailProperties propriedades) {
+        this(motor, propriedades.urlPortalNormalizada());
+    }
+
+    private ModelosDeEmail(MotorDeModelosEmail motor, String urlPortal) {
+        this.motor = motor;
+        this.urlPortal = urlPortal.replaceAll("/+$", "");
+    }
 
     public MensagemEmail montar(NotificacaoEmail notificacao) {
         Chamado chamado = notificacao.getChamado();
-        boolean abertura = notificacao.getModelo() == ModeloNotificacao.ABERTURA;
+        ModeloNotificacao tipoModelo = notificacao.getModelo();
         String rotuloNovo = ROTULOS.get(notificacao.getStatusNovo());
+        String deepLink = "%s/solicitante/chamados/%s".formatted(urlPortal, chamado.getId());
 
         Map<String, Object> variaveis = new HashMap<>();
         variaveis.put("nome", chamado.getSolicitante().getNome());
@@ -56,16 +72,27 @@ public class ModelosDeEmail {
             notificacao.getStatusAnterior() == null ? null : ROTULOS.get(notificacao.getStatusAnterior()));
         variaveis.put("statusNovo", rotuloNovo);
         variaveis.put("orientacao", orientacao(notificacao, chamado.getCodigo()));
+        variaveis.put("deepLink", deepLink);
 
-        String modelo = abertura ? "abertura" : "mudanca-status";
-        String assunto = abertura
-            ? "[Nexo] Chamado %s registrado".formatted(chamado.getCodigo())
-            : "[Nexo] Chamado %s: %s".formatted(chamado.getCodigo(), rotuloNovo);
+        String modelo = switch (tipoModelo) {
+            case ABERTURA -> "abertura";
+            case MUDANCA_STATUS -> "mudanca-status";
+            case NOVA_MENSAGEM -> "nova-mensagem";
+        };
+        String assunto = switch (tipoModelo) {
+            case ABERTURA -> "[Nexo] Chamado %s registrado".formatted(chamado.getCodigo());
+            case MUDANCA_STATUS -> "[Nexo] Chamado %s: %s".formatted(chamado.getCodigo(), rotuloNovo);
+            case NOVA_MENSAGEM -> "[Nexo] Nova resposta no chamado %s".formatted(chamado.getCodigo());
+        };
         return new MensagemEmail(chamado.getSolicitante().getEmail(), assunto,
             motor.processar("email/" + modelo + ".txt", variaveis), motor.processar("email/" + modelo + ".html", variaveis));
     }
 
     static String orientacao(NotificacaoEmail notificacao, String codigo) {
+        if (notificacao.getModelo() == ModeloNotificacao.NOVA_MENSAGEM) {
+            return "Um analista enviou uma nova mensagem sobre o chamado %s. Acesse o portal Web para ler e responder diretamente na conversa."
+                .formatted(codigo);
+        }
         if (notificacao.getModelo() == ModeloNotificacao.ABERTURA) {
             String inicio = "Guarde o código %s e informe-o sempre que falar com o suporte sobre este problema.".formatted(codigo);
             return notificacao.getStatusNovo() == StatusChamado.EM_ATENDIMENTO
