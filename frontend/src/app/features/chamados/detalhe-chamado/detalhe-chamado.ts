@@ -10,10 +10,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
+import { AnalistaService } from '../../../core/services/analista.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { Analista } from '../../../shared/models/analista.model';
 import {
   AnexoApiResponse,
   CANAIS_ORIGEM,
@@ -53,6 +56,7 @@ const TAMANHO_MINIMO_JUSTIFICATIVA_ENCERRAMENTO = 15;
 })
 export class DetalheChamado implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly analistaService = inject(AnalistaService);
   private readonly chamadoService = inject(ChamadoService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -487,6 +491,10 @@ export class DetalheChamado implements OnInit, OnDestroy {
 
   protected readonly idChamado = signal(this.route.snapshot.paramMap.get('id') ?? '');
   protected readonly usuarioLogado = computed(() => this.authService.usuario());
+  protected readonly ehGestorUnidade = computed(
+    () => this.usuarioLogado()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
+  protected readonly podeOperarChamado = computed(() => !this.ehGestorUnidade());
 
   constructor() {
     this.route.paramMap?.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -591,12 +599,24 @@ export class DetalheChamado implements OnInit, OnDestroy {
       });
   }
 
-  /** Estado do modal de reatribuição com justificativa obrigatória (HU19). */
+  /** Estado do modal de reatribuição com justificativa obrigatória (HU19 / HU20). */
   protected readonly modalReatribuicaoAberto = signal(false);
   protected readonly justificativaReatribuicao = signal('');
+  protected readonly analistasDisponiveis = signal<Analista[]>([]);
+  protected readonly carregandoAnalistas = signal(false);
+  protected readonly analistaDestinoId = signal('');
+  protected readonly exigeJustificativaReatribuicao = computed(() => !!this.chamado()?.responsavel);
   protected readonly justificativaReatribuicaoValida = computed(
-    () => this.justificativaReatribuicao().trim().length >= 15,
+    () => !this.exigeJustificativaReatribuicao() || this.justificativaReatribuicao().trim().length >= 15,
   );
+  protected readonly podeConfirmarReatribuicao = computed(() => {
+    if (!this.justificativaReatribuicaoValida()) return false;
+    if (this.ehGestorUnidade()) {
+      const escolhido = this.analistaDestinoId();
+      return !!escolhido && escolhido !== this.chamado()?.responsavel?.id;
+    }
+    return true;
+  });
 
   /**
    * Assume a responsabilidade do chamado para o analista logado (HU12 / HU19).
@@ -615,12 +635,38 @@ export class DetalheChamado implements OnInit, OnDestroy {
       return;
     }
 
-    this.executarAtribuicao(null);
+    this.executarAtribuicao(u.id, null);
+  }
+
+  /** Abre o modal para o Gestor de Unidade atribuir ou reatribuir o chamado a um analista ativo (HU20). */
+  protected abrirModalReatribuicaoGestor(): void {
+    this.justificativaReatribuicao.set('');
+    this.analistaDestinoId.set('');
+    this.modalReatribuicaoAberto.set(true);
+    this.carregandoAnalistas.set(true);
+    this.analistaService
+      .listar(true)
+      .pipe(finalize(() => this.carregandoAnalistas.set(false)))
+      .subscribe({
+        next: (lista) => {
+          const atualId = this.chamado()?.responsavel?.id;
+          const elegiveis = lista.filter((a) => a.id !== atualId);
+          this.analistasDisponiveis.set(elegiveis);
+          if (elegiveis.length > 0) {
+            this.analistaDestinoId.set(elegiveis[0].id);
+          }
+        },
+        error: () => {
+          this.analistasDisponiveis.set([]);
+          this.toast.erro('Não foi possível carregar os analistas ativos.');
+        },
+      });
   }
 
   protected fecharModalReatribuicao(): void {
     this.modalReatribuicaoAberto.set(false);
     this.justificativaReatribuicao.set('');
+    this.analistaDestinoId.set('');
   }
 
   protected confirmarReatribuicao(): void {
@@ -628,20 +674,27 @@ export class DetalheChamado implements OnInit, OnDestroy {
       this.toast.erro('Informe uma justificativa com no mínimo 15 caracteres para reatribuir o chamado.');
       return;
     }
-    this.executarAtribuicao(this.justificativaReatribuicao().trim());
+    const responsavelId = this.ehGestorUnidade() ? this.analistaDestinoId() : this.usuarioLogado()?.id;
+    if (!responsavelId) {
+      this.toast.erro('Selecione o analista de destino para realizar a atribuição.');
+      return;
+    }
+    const justificativa = this.exigeJustificativaReatribuicao()
+      ? this.justificativaReatribuicao().trim()
+      : null;
+    this.executarAtribuicao(responsavelId, justificativa);
   }
 
-  private executarAtribuicao(justificativa: string | null): void {
-    const u = this.usuarioLogado();
+  private executarAtribuicao(responsavelId: string, justificativa: string | null): void {
     const id = this.idChamado();
-    if (!u || !id) return;
+    if (!responsavelId || !id) return;
 
     const versao = this.chamado()?.versao ?? null;
     this.salvando.set(true);
     const chamada =
       justificativa !== null || versao !== null
-        ? this.chamadoService.atribuirResponsavel(id, u.id, justificativa, versao)
-        : this.chamadoService.atribuirResponsavel(id, u.id);
+        ? this.chamadoService.atribuirResponsavel(id, responsavelId, justificativa, versao)
+        : this.chamadoService.atribuirResponsavel(id, responsavelId);
 
     chamada
       .pipe(finalize(() => this.salvando.set(false)))
@@ -650,10 +703,13 @@ export class DetalheChamado implements OnInit, OnDestroy {
           this.chamado.set(dadosAtualizados);
           this.modalReatribuicaoAberto.set(false);
           this.justificativaReatribuicao.set('');
+          this.analistaDestinoId.set('');
           this.toast.sucesso(
-            justificativa
-              ? 'Chamado reatribuído para você com sucesso!'
-              : 'Você assumiu o chamado com sucesso!',
+            this.ehGestorUnidade()
+              ? 'Chamado reatribuído com sucesso!'
+              : justificativa
+                ? 'Chamado reatribuído para você com sucesso!'
+                : 'Você assumiu o chamado com sucesso!',
           );
         },
         error: (err) => {

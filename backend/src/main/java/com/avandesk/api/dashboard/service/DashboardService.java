@@ -13,13 +13,19 @@ import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.KpisPrincipaisDt
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.PeriodoAnalisadoDto;
 import com.avandesk.api.dashboard.repository.DashboardRepository;
 import com.avandesk.api.dashboard.repository.DashboardRepository.ResumoIndicadoresRow;
+import com.avandesk.api.usuario.entity.Usuario;
+import com.avandesk.api.usuario.service.UsuarioLogadoService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -34,9 +40,14 @@ public class DashboardService {
 
     private final DashboardRepository dashboardRepository;
     private final NexoProperties nexoProperties;
+    private final UsuarioLogadoService usuarioLogadoService;
 
     @Transactional(readOnly = true)
     public DashboardMetricasResponse consultarMetricas(Instant inicio, Instant fim, UUID unidadeId) {
+        EscopoUnidades escopo = resolverEscopoUnidades(unidadeId);
+        Collection<UUID> unidadeIdsFiltro = escopo.unidadeIds();
+        UUID unidadeEfetiva = escopo.unidadeEfetiva();
+
         Instant fimEfetivo = (fim != null ? fim : Instant.now()).truncatedTo(ChronoUnit.MICROS);
         Instant inicioEfetivo = (inicio != null ? inicio : fimEfetivo.minus(JANELA_PADRAO))
             .truncatedTo(ChronoUnit.MICROS);
@@ -55,7 +66,7 @@ public class DashboardService {
         OrigemDado origemDado = nexoProperties.origemDado();
 
         ResumoIndicadoresRow resumo = dashboardRepository.buscarResumoIndicadores(
-            inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeId, origemDado
+            inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeIdsFiltro, origemDado
         );
 
         KpisPrincipaisDto kpis = montarKpisPrincipais(resumo);
@@ -80,18 +91,54 @@ public class DashboardService {
         );
 
         return new DashboardMetricasResponse(
-            new PeriodoAnalisadoDto(inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeId),
+            new PeriodoAnalisadoDto(inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeEfetiva),
             kpis,
             indicadores97,
             alertas,
-            dashboardRepository.buscarChamadosPorUnidade(inicioEfetivo, fimEfetivo, origemDado),
-            dashboardRepository.buscarChamadosAbertosPorResponsavel(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarSlaPorPrioridade(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarProblemasRecorrentes(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarTempoEmTerceiros(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarVolumePorCategoria(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarVolumePorEquipamento(inicioEfetivo, fimEfetivo, unidadeId, origemDado)
+            dashboardRepository.buscarChamadosPorUnidade(inicioEfetivo, fimEfetivo, escopo.unidadesVisiveisGrafico(), origemDado),
+            dashboardRepository.buscarChamadosAbertosPorResponsavel(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado),
+            dashboardRepository.buscarSlaPorPrioridade(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado),
+            dashboardRepository.buscarProblemasRecorrentes(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado),
+            dashboardRepository.buscarTempoEmTerceiros(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado),
+            dashboardRepository.buscarVolumePorCategoria(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado),
+            dashboardRepository.buscarVolumePorEquipamento(inicioEfetivo, fimEfetivo, unidadeIdsFiltro, origemDado)
         );
+    }
+
+    private EscopoUnidades resolverEscopoUnidades(UUID unidadeIdSolicitada) {
+        Usuario logado = obterUsuarioAutenticadoOpcional();
+        if (logado == null || !logado.ehGestorUnidade()) {
+            Collection<UUID> filtro = unidadeIdSolicitada != null ? List.of(unidadeIdSolicitada) : null;
+            return new EscopoUnidades(filtro, unidadeIdSolicitada, null);
+        }
+        Set<UUID> permitidas = logado.idsUnidadesGerenciadas();
+        if (permitidas.isEmpty()) {
+            throw new AccessDeniedException("Gestor de unidade não possui unidades ativas associadas.");
+        }
+        if (unidadeIdSolicitada != null) {
+            if (!permitidas.contains(unidadeIdSolicitada)) {
+                throw new AccessDeniedException(
+                    "Acesso negado: o gestor só pode consultar métricas da(s) sua(s) unidade(s).");
+            }
+            return new EscopoUnidades(List.of(unidadeIdSolicitada), unidadeIdSolicitada, permitidas);
+        }
+        UUID unidadeUnica = permitidas.size() == 1 ? permitidas.iterator().next() : null;
+        return new EscopoUnidades(permitidas, unidadeUnica, permitidas);
+    }
+
+    private Usuario obterUsuarioAutenticadoOpcional() {
+        try {
+            return usuarioLogadoService.obterUsuarioLogado();
+        } catch (IllegalStateException ex) {
+            return null;
+        }
+    }
+
+    private record EscopoUnidades(
+        Collection<UUID> unidadeIds,
+        UUID unidadeEfetiva,
+        Collection<UUID> unidadesVisiveisGrafico
+    ) {
     }
 
     private static KpisPrincipaisDto montarKpisPrincipais(ResumoIndicadoresRow r) {

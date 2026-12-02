@@ -1,5 +1,11 @@
 import { Routes } from '@angular/router';
-import { PERFIL_SOLICITANTE, PERFIS_ADMINISTRACAO, PERFIS_EQUIPE } from './core/config/perfis';
+import {
+  PERFIL_SOLICITANTE,
+  PERFIS_ADMINISTRACAO,
+  PERFIS_EQUIPE,
+  PERFIS_OPERACAO_TECNICA,
+  PERFIS_PAINEL,
+} from './core/config/perfis';
 import { authGuard } from './core/guards/auth.guard';
 import { perfilGuard } from './core/guards/perfil.guard';
 
@@ -51,6 +57,7 @@ export const routes: Routes = [
       {
         path: 'chamados/novo',
         title: 'Registrar chamado | Nexo',
+        canActivate: [perfilGuard(PERFIS_OPERACAO_TECNICA)],
         loadComponent: () =>
           import('./features/chamados/novo-chamado/novo-chamado').then((m) => m.NovoChamado),
       },
@@ -62,7 +69,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin',
-        canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
+        canActivate: [perfilGuard(PERFIS_PAINEL)],
         children: [
           {
             // Abas da administração, no outlet de largura total do MainLayout.
@@ -82,12 +89,14 @@ export const routes: Routes = [
           {
             path: 'unidades',
             title: 'Unidades | Nexo',
+            canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
             loadComponent: () =>
               import('./features/admin/unidades/unidades').then((m) => m.Unidades),
           },
           {
             path: 'analistas',
             title: 'Analistas | Nexo',
+            canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
             loadComponent: () =>
               import('./features/admin/analistas/analistas').then((m) => m.Analistas),
           },

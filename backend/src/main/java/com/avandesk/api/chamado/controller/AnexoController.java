@@ -58,7 +58,7 @@ public class AnexoController {
     }
 
     @GetMapping("/chamados/{chamadoId}/anexos")
-    @PreAuthorize("hasAnyRole('ANALISTA_SUPORTE', 'LIDERANCA_TI', 'ADMIN', 'SOLICITANTE')")
+    @PreAuthorize("hasAnyRole('ANALISTA_SUPORTE', 'LIDERANCA_TI', 'ADMIN', 'SOLICITANTE', 'GESTOR_UNIDADE')")
     @Operation(summary = "Lista metadados dos anexos de um chamado (sem expor conteúdo binário)")
     public ResponseEntity<ApiResponse<List<AnexoResponse>>> listar(@PathVariable UUID chamadoId) {
         List<AnexoResponse> anexos = anexoService.listarDoChamado(chamadoId);

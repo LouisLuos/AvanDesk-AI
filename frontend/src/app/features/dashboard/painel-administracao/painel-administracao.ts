@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { catchError, finalize, of } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
+import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { UnidadeService } from '../../../core/services/unidade.service';
@@ -20,9 +22,20 @@ type PeriodoDias = '7' | '30' | '90' | 'custom';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PainelAdministracao implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly dashboardService = inject(DashboardService);
   private readonly unidadeService = inject(UnidadeService);
   private readonly toast = inject(ToastService);
+
+  protected readonly ehGestorUnidade = computed(
+    () => this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
+  protected readonly unidadesGestor = computed(
+    () => this.authService.usuario()?.unidades ?? [],
+  );
+  protected readonly unidadeFixaGestor = computed(() =>
+    this.ehGestorUnidade() && this.unidadesGestor().length === 1 ? this.unidadesGestor()[0] : null,
+  );
 
   protected readonly opcoesPeriodo: OpcaoDropdown[] = [
     { valor: '7', rotulo: 'Últimos 7 dias' },
@@ -78,9 +91,12 @@ export class PainelAdministracao implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly erroCarregamento = signal(false);
 
-  protected readonly opcoesUnidades = computed<OpcaoDropdown[]>(() =>
-    this.unidades().map((u) => ({ valor: u.id, rotulo: u.nome })),
-  );
+  protected readonly opcoesUnidades = computed<OpcaoDropdown[]>(() => {
+    if (this.ehGestorUnidade() && this.unidadesGestor().length > 0) {
+      return this.unidadesGestor().map((u) => ({ valor: u.id, rotulo: u.nome }));
+    }
+    return this.unidades().map((u) => ({ valor: u.id, rotulo: u.nome }));
+  });
 
   protected readonly rotuloPeriodo = computed(() => {
     if (this.periodoSelecionado() === 'custom') {
@@ -139,10 +155,17 @@ export class PainelAdministracao implements OnInit {
   });
 
   ngOnInit(): void {
-    this.unidadeService
-      .listarAtivas()
-      .pipe(catchError(() => of([])))
-      .subscribe((lista) => this.unidades.set(lista));
+    const fixa = this.unidadeFixaGestor();
+    if (fixa) {
+      this.unidadeSelecionada.set(fixa.id);
+    }
+
+    if (!this.ehGestorUnidade()) {
+      this.unidadeService
+        .listarAtivas()
+        .pipe(catchError(() => of([])))
+        .subscribe((lista) => this.unidades.set(lista));
+    }
 
     this.carregar();
   }

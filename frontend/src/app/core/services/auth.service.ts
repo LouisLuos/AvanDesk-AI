@@ -7,11 +7,18 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../shared/models/api-response.model';
 import { TokenStorageService } from './token-storage.service';
 
+export interface UnidadeGerenciada {
+  id: string;
+  nome: string;
+  identificacao?: string;
+}
+
 export interface UsuarioAutenticado {
   id: string;
   nome: string;
   email: string;
   perfil: string;
+  unidades?: UnidadeGerenciada[];
 }
 
 export interface LoginRequest {

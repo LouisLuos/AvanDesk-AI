@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MODO_SIMULADO } from '../../core/config/modo-simulado';
-import { PERFIS_ADMINISTRACAO } from '../../core/config/perfis';
+import { PERFIL_GESTOR_UNIDADE, PERFIS_ADMINISTRACAO, PERFIS_PAINEL } from '../../core/config/perfis';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ToastContainer } from '../../shared/components/toast-container/toast-container';
@@ -9,6 +9,7 @@ import { ToastContainer } from '../../shared/components/toast-container/toast-co
 const ROTULOS_PERFIL: Record<string, string> = {
   ANALISTA_SUPORTE: 'Analista de suporte',
   LIDERANCA_TI: 'Liderança de TI',
+  GESTOR_UNIDADE: 'Gestor de unidade',
 };
 
 @Component({
@@ -34,13 +35,27 @@ export class MainLayout {
     };
   });
 
-  /** A Administração só aparece para os perfis que o perfilGuard deixa entrar. */
+  /** Contexto fixado no topo para o Gestor de Unidade (HU20 / T20.3). */
+  protected readonly rotuloUnidadeGestor = computed(() => {
+    const autenticado = this.authService.usuario();
+    if (!autenticado || autenticado.perfil !== PERFIL_GESTOR_UNIDADE) {
+      return null;
+    }
+    const unidades = autenticado.unidades ?? [];
+    if (unidades.length === 0) return null;
+    if (unidades.length === 1) return unidades[0].nome;
+    return `${unidades[0].nome} (+${unidades.length - 1})`;
+  });
+
+  /** A Administração/Painel só aparece para os perfis autorizados pelo perfilGuard. */
   protected readonly menu = computed(() => {
     const perfil = this.authService.usuario()?.perfil;
     const veAdministracao = this.modoSimulado || (!!perfil && PERFIS_ADMINISTRACAO.includes(perfil));
+    const vePainelGestor = !!perfil && !veAdministracao && PERFIS_PAINEL.includes(perfil);
     return [
       { rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' },
       ...(veAdministracao ? [{ rotulo: 'Administração', rota: '/admin', id: 'nav-administracao' }] : []),
+      ...(vePainelGestor ? [{ rotulo: 'Painel da Unidade', rota: '/admin/painel', id: 'nav-painel-unidade' }] : []),
     ];
   });
 

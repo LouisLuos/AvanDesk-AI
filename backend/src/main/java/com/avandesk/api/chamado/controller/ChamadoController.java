@@ -25,6 +25,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,10 +44,13 @@ import java.util.UUID;
 @Tag(name = "Chamados", description = "Registro, fila, detalhe e ciclo de atendimento dos chamados")
 public class ChamadoController {
 
+    private static final String OPERACAO_TECNICA = "hasAnyRole('ANALISTA_SUPORTE', 'LIDERANCA_TI', 'ADMIN')";
+
     private final ChamadoService chamadoService;
     private final FilaChamadosService filaChamadosService;
 
     @PostMapping
+    @PreAuthorize(OPERACAO_TECNICA)
     @Operation(summary = "Registra um chamado (HU01)",
         description = "Grava o chamado, o contato inicial e os eventos CHAMADO_ABERTO e REGISTRO_DE_CONTATO_RECEBIDO. "
             + "Com atribuir_a_mim, quem registra assume o chamado, que vai para EM_ATENDIMENTO. "
@@ -130,6 +134,7 @@ public class ChamadoController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize(OPERACAO_TECNICA)
     @Operation(summary = "Altera o status do chamado (HU12)",
         description = "Segue o ciclo de vida: ABERTO para EM_TRIAGEM, EM_TRIAGEM para EM_ATENDIMENTO (exige responsável), "
             + "EM_ATENDIMENTO e AGUARDANDO entre si (AGUARDANDO exige motivo_espera), ABERTO ou EM_TRIAGEM para "
@@ -145,6 +150,7 @@ public class ChamadoController {
     }
 
     @PatchMapping("/{id}/resolucao")
+    @PreAuthorize(OPERACAO_TECNICA)
     @Operation(summary = "Registra a resolução do chamado (HU06)",
         description = "Só a partir de EM_ATENDIMENTO ou AGUARDANDO. Resolução obrigatória (10 a 2000 caracteres); "
             + "causa_raiz e possivel_recorrencia são opcionais. Grava CHAMADO_RESOLVIDO com o texto da resolução. "
@@ -157,6 +163,7 @@ public class ChamadoController {
     }
 
     @PostMapping("/{id}/contatos")
+    @PreAuthorize(OPERACAO_TECNICA)
     @Operation(summary = "Registra um novo contato no chamado (HU13)",
         description = "Canal e conteúdo são obrigatórios. Sem direção, vale RECEBIDO; sem solicitante, o do chamado; "
             + "sem ocorrido_em, agora. Grava REGISTRO_DE_CONTATO_RECEBIDO. Responde 201 com o detalhe; 400 para data "
@@ -170,6 +177,7 @@ public class ChamadoController {
     }
 
     @PatchMapping("/{id}/prioridade")
+    @PreAuthorize(OPERACAO_TECNICA)
     @Operation(summary = "Define a prioridade do chamado pela Matriz 3D (HU04)",
         description = "Calcula a prioridade sugerida com base em severidade, urgência e impacto (1 a 3). "
             + "Se a prioridade final for diferente da sugerida, a justificativa é obrigatória. "

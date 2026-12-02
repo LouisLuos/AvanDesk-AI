@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { AnalistaService } from '../../../core/services/analista.service';
 import { ChamadoService } from '../../../core/services/chamado.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
@@ -1541,6 +1542,92 @@ describe('DetalheChamado Component & Integração HU02 / HU05', () => {
       expect(toastSpy).toHaveBeenCalledWith('Este chamado já foi assumido por Outro Analista.');
       expect(buscarSpy).toHaveBeenCalledTimes(2);
       expect(component['chamado']()?.responsavel?.nome).toBe('Outro Analista');
+    });
+  });
+
+  describe('Visão e Reatribuição pelo Gestor de Unidade (HU20 / RN04 / RN06)', () => {
+    it('deve exibir botão de reatribuição, ocultar Matriz 3D/ações técnicas e bloquear anexos para GESTOR_UNIDADE', () => {
+      const authService = TestBed.inject(AuthService);
+      vi.spyOn(authService, 'usuario').mockReturnValue({
+        id: 'u-gestor',
+        nome: 'Gestor Boa Viagem',
+        email: 'gestor.bvg@lumen.local',
+        perfil: 'GESTOR_UNIDADE',
+        unidades: [{ id: 'u-1', nome: 'U.03 Boa Viagem' }],
+      });
+      vi.spyOn(chamadoService, 'buscarPorId').mockReturnValue(of(mockDetalhe));
+      vi.spyOn(chamadoService, 'listarAnexos').mockReturnValue(
+        of([
+          {
+            id: 'anx-1',
+            chamado_id: mockDetalhe.id,
+            nome_original: 'print-erro.png',
+            mime_type: 'image/png',
+            tamanho_bytes: 2048,
+            hash_sha256: 'a'.repeat(64),
+            enviado_por_id: 'a-1',
+            enviado_por_nome: 'Analista Um',
+            criado_em: '2026-11-26T13:00:00Z',
+          },
+        ]),
+      );
+
+      fixture = TestBed.createComponent(DetalheChamado);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#btn-reatribuir-analista')).not.toBeNull();
+      expect(el.querySelector('#btn-avaliar-prioridade')).toBeNull();
+      expect(el.querySelector('#btn-alterar-status')).toBeNull();
+      expect(component['podeVisualizarAnexos']()).toBe(false);
+    });
+
+    it('deve carregar analistas ativos e exigir justificativa ao reatribuir chamado com responsável', () => {
+      const authService = TestBed.inject(AuthService);
+      const analistaService = TestBed.inject(AnalistaService);
+      vi.spyOn(authService, 'usuario').mockReturnValue({
+        id: 'u-gestor',
+        nome: 'Gestor Boa Viagem',
+        email: 'gestor.bvg@lumen.local',
+        perfil: 'GESTOR_UNIDADE',
+        unidades: [{ id: 'u-1', nome: 'U.03 Boa Viagem' }],
+      });
+      const chamadoComDono = {
+        ...mockDetalhe,
+        responsavel: { id: 'a-1', nome: 'Analista Um' },
+        versao: 3,
+      };
+      vi.spyOn(chamadoService, 'buscarPorId').mockReturnValue(of(chamadoComDono));
+      vi.spyOn(analistaService, 'listar').mockReturnValue(
+        of([
+          { id: 'a-1', nome: 'Analista Um', email: 'a1@lumen.local', perfil: 'ANALISTA_SUPORTE', ativo: true, criado_em: '' },
+          { id: 'a-2', nome: 'Analista Dois', email: 'a2@lumen.local', perfil: 'ANALISTA_SUPORTE', ativo: true, criado_em: '' },
+        ]),
+      );
+      const atribuirSpy = vi
+        .spyOn(chamadoService, 'atribuirResponsavel')
+        .mockReturnValue(of({ ...chamadoComDono, responsavel: { id: 'a-2', nome: 'Analista Dois' } }));
+
+      fixture = TestBed.createComponent(DetalheChamado);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      component['abrirModalReatribuicaoGestor']();
+      expect(component['modalReatribuicaoAberto']()).toBe(true);
+      expect(component['analistaDestinoId']()).toBe('a-2');
+      expect(component['podeConfirmarReatribuicao']()).toBe(false);
+
+      component['justificativaReatribuicao'].set('Analista anterior em atendimento crítico presencial na unidade.');
+      expect(component['podeConfirmarReatribuicao']()).toBe(true);
+
+      component['confirmarReatribuicao']();
+      expect(atribuirSpy).toHaveBeenCalledWith(
+        chamadoComDono.id,
+        'a-2',
+        'Analista anterior em atendimento crítico presencial na unidade.',
+        3,
+      );
     });
   });
 });

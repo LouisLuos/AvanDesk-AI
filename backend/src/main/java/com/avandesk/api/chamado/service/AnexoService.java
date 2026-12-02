@@ -93,6 +93,9 @@ public class AnexoService {
         if (usuario.getPerfil() == PerfilUsuario.SOLICITANTE && !ehAutorDoChamado(usuario, chamado)) {
             throw new AccessDeniedException("Solicitante só pode consultar anexos dos próprios chamados.");
         }
+        if (usuario.ehGestorUnidade() && (chamado.getUnidade() == null || !usuario.gerenciaUnidade(chamado.getUnidade().getId()))) {
+            throw new AccessDeniedException("Gestor de unidade só pode consultar metadados de anexos da(s) sua(s) unidade(s).");
+        }
         return anexoRepository.findByChamadoIdOrderByCriadoEmAsc(chamadoId).stream()
             .map(AnexoResponse::de)
             .toList();

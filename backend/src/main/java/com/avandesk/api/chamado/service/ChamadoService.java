@@ -38,6 +38,7 @@ import com.avandesk.api.usuario.service.UsuarioLogadoService;
 import com.avandesk.api.usuario.service.UsuarioService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -179,7 +180,9 @@ public class ChamadoService {
 
     @Transactional(readOnly = true)
     public ChamadoDetalheResponse detalhar(UUID id) {
-        return montarDetalhe(buscarParaDetalhe(id));
+        Chamado chamado = buscarParaDetalhe(id);
+        validarEscopoUnidadeSeGestor(chamado, obterUsuarioAutenticadoOpcional());
+        return montarDetalhe(chamado);
     }
 
     @Transactional
@@ -192,6 +195,8 @@ public class ChamadoService {
         UUID id, UUID responsavelId, String justificativa, Long versaoEsperada
     ) {
         Chamado chamado = buscarParaDetalhe(id);
+        Usuario autor = usuarioLogadoService.obterUsuarioLogado();
+        validarEscopoUnidadeSeGestor(chamado, autor);
         if (versaoEsperada != null && !versaoEsperada.equals(chamado.getVersao())) {
             Usuario donoAtual = chamado.getResponsavel();
             if (donoAtual != null) {
@@ -203,7 +208,6 @@ public class ChamadoService {
         }
         Usuario responsavel = usuarioService.obterAnalistaAtivo(responsavelId);
         Usuario anterior = chamado.atribuirResponsavel(responsavel, justificativa);
-        Usuario autor = usuarioLogadoService.obterUsuarioLogado();
 
         registrarPrimeiraResposta(chamado);
         chamadoRepository.flush();
@@ -292,6 +296,10 @@ public class ChamadoService {
             throw new OperacaoNaoPermitidaException("Não é possível alterar a prioridade de um chamado mesclado.");
         }
         Usuario autor = usuarioLogadoService.obterUsuarioLogado();
+        if (autor.ehGestorUnidade()) {
+            throw new AccessDeniedException(
+                "Acesso negado (RN04): gestores de unidade não podem alterar a prioridade do chamado.");
+        }
         if (autor.getPerfil() != PerfilUsuario.ANALISTA_SUPORTE 
             && autor.getPerfil() != PerfilUsuario.LIDERANCA_TI 
             && autor.getPerfil() != PerfilUsuario.ADMIN) {
@@ -318,6 +326,25 @@ public class ChamadoService {
         }
         eventoHistoricoService.registrar(chamado, TipoEvento.PRIORIDADE_DEFINIDA, autor, dados);
         return montarDetalhe(chamado);
+    }
+
+    private static void validarEscopoUnidadeSeGestor(Chamado chamado, Usuario usuario) {
+        if (usuario == null || !usuario.ehGestorUnidade()) {
+            return;
+        }
+        UUID unidadeChamadoId = chamado.getUnidade() != null ? chamado.getUnidade().getId() : null;
+        if (!usuario.gerenciaUnidade(unidadeChamadoId)) {
+            throw new AccessDeniedException(
+                "Acesso negado: o gestor só pode consultar ou reatribuir chamados da(s) sua(s) unidade(s).");
+        }
+    }
+
+    private Usuario obterUsuarioAutenticadoOpcional() {
+        try {
+            return usuarioLogadoService.obterUsuarioLogado();
+        } catch (IllegalStateException ex) {
+            return null;
+        }
     }
 
     private static void validarTransicao(StatusChamado atual, StatusChamado destino) {

@@ -13,12 +13,14 @@ import com.avandesk.api.chamado.repository.ChamadoSpecification;
 import com.avandesk.api.chamado.repository.EventoHistoricoRepository;
 import com.avandesk.api.chamado.repository.EventoHistoricoRepository.UltimaAtualizacao;
 import com.avandesk.api.core.exception.RegraNegocioException;
+import com.avandesk.api.usuario.entity.Usuario;
 import com.avandesk.api.usuario.service.UsuarioLogadoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -66,7 +69,8 @@ public class FilaChamadosService {
         FiltroChamados filtro, boolean meus, int pagina, int tamanho, OrdenacaoFila ordenacao
     ) {
         validarPaginacao(pagina, tamanho);
-        FiltroChamados filtroFinal = meus ? comResponsavelLogado(filtro) : filtro;
+        FiltroChamados filtroComEscopo = aplicarEscopoGestor(filtro);
+        FiltroChamados filtroFinal = meus ? comResponsavelLogado(filtroComEscopo) : filtroComEscopo;
         if (filtroFinal == null) {
             return paginaVazia(pagina, tamanho);
         }
@@ -136,9 +140,33 @@ public class FilaChamadosService {
                 "O parâmetro 'dias' deve estar entre 1 e %d.".formatted(DIAS_MAXIMO_UNIDADE));
         }
         Instant desde = Instant.now().minus(dias, ChronoUnit.DAYS);
+        Usuario logado = obterUsuarioAutenticadoOpcional();
+        Set<UUID> permitidas = logado != null && logado.ehGestorUnidade() ? logado.idsUnidadesGerenciadas() : null;
         return chamadoRepository.contarPorUnidadeDesde(desde).entrySet().stream()
+            .filter(total -> permitidas == null || permitidas.contains(total.getKey()))
             .map(total -> new TotalPorUnidadeResponse(total.getKey(), total.getValue()))
             .toList();
+    }
+
+    private FiltroChamados aplicarEscopoGestor(FiltroChamados filtro) {
+        Usuario logado = obterUsuarioAutenticadoOpcional();
+        if (logado == null || !logado.ehGestorUnidade()) {
+            return filtro;
+        }
+        Set<UUID> permitidas = logado.idsUnidadesGerenciadas();
+        if (filtro.unidadeId() != null && !permitidas.contains(filtro.unidadeId())) {
+            throw new AccessDeniedException(
+                "Acesso negado: o gestor só pode consultar chamados da(s) sua(s) unidade(s).");
+        }
+        return filtro.comUnidadesPermitidas(permitidas);
+    }
+
+    private Usuario obterUsuarioAutenticadoOpcional() {
+        try {
+            return usuarioLogadoService.obterUsuarioLogado();
+        } catch (IllegalStateException ex) {
+            return null;
+        }
     }
 
     /** Conta com os mesmos filtros, menos o de status, para os cartões continuarem mostrando todos os status. */

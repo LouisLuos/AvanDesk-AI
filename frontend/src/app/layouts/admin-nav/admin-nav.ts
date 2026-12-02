@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { PERFIL_GESTOR_UNIDADE } from '../../core/config/perfis';
+import { AuthService } from '../../core/services/auth.service';
 
 interface AbaAdmin {
   rotulo: string;
@@ -20,7 +22,7 @@ interface AbaAdmin {
     <!-- A linha inferior é uma sombra interna: com border + -mb-px o overflow-x-auto ganharia rolagem vertical. -->
     <nav class="bg-white shadow-[inset_0_-1px_0_#e2e5ec]" aria-label="Administração">
       <div class="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
-        @for (aba of abas; track aba.id) {
+        @for (aba of abas(); track aba.id) {
           @if (aba.rota) {
             <a
               [id]="aba.id"
@@ -48,11 +50,18 @@ interface AbaAdmin {
   `,
 })
 export class AdminNav {
-  protected readonly abas: ReadonlyArray<AbaAdmin> = [
-    { rotulo: 'Painel da Administração', id: 'aba-painel', rota: '/admin/painel' },
-    { rotulo: 'Unidades', id: 'aba-unidades', rota: '/admin/unidades' },
-    { rotulo: 'Analistas', id: 'aba-analistas', rota: '/admin/analistas' },
-    { rotulo: 'Fornecedores Externos', id: 'aba-fornecedores' },
-    { rotulo: 'Categorias e Sistemas', id: 'aba-categorias' },
-  ];
+  private readonly authService = inject(AuthService);
+
+  protected readonly abas = computed<ReadonlyArray<AbaAdmin>>(() => {
+    if (this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE) {
+      return [{ rotulo: 'Painel da Unidade', id: 'aba-painel', rota: '/admin/painel' }];
+    }
+    return [
+      { rotulo: 'Painel da Administração', id: 'aba-painel', rota: '/admin/painel' },
+      { rotulo: 'Unidades', id: 'aba-unidades', rota: '/admin/unidades' },
+      { rotulo: 'Analistas', id: 'aba-analistas', rota: '/admin/analistas' },
+      { rotulo: 'Fornecedores Externos', id: 'aba-fornecedores' },
+      { rotulo: 'Categorias e Sistemas', id: 'aba-categorias' },
+    ];
+  });
 }
