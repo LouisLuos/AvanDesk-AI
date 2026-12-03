@@ -99,6 +99,7 @@ describe('DetalheChamado Component & Integração HU02 / HU05', () => {
     chamadoService = TestBed.inject(ChamadoService);
     toastService = TestBed.inject(ToastService);
     httpMock = TestBed.inject(HttpTestingController);
+    vi.spyOn(chamadoService, 'listarAnexos').mockReturnValue(of([]));
   });
 
   afterEach(() => {
@@ -1456,6 +1457,90 @@ describe('DetalheChamado Component & Integração HU02 / HU05', () => {
       const slaEstourado = component['slaItensDinamicos']()[1];
       expect(slaEstourado.situacaoTexto).toBe('Estourada · respondido em 1 h 30 min');
       expect(slaEstourado.estiloBarra).toBe('bg-[#dc2626]');
+    });
+  });
+
+  describe('Governança na atribuição, justificativa e conflito 409 (HU19)', () => {
+    it('deve abrir modal de justificativa ao assumir chamado que já possui outro responsável', () => {
+      const authService = TestBed.inject(AuthService);
+      vi.spyOn(authService, 'usuario').mockReturnValue({
+        id: 'u-1',
+        nome: 'Analista Um',
+        email: 'analista1@lumen.local',
+        perfil: 'ANALISTA_SUPORTE',
+      });
+      const chamadoComDono = {
+        ...mockDetalhe,
+        responsavel: { id: 'outro-analista', nome: 'Mariana Souza' },
+        versao: 2,
+      };
+      vi.spyOn(chamadoService, 'buscarPorId').mockReturnValue(of(chamadoComDono));
+      const atribuirSpy = vi.spyOn(chamadoService, 'atribuirResponsavel').mockReturnValue(
+        of({ ...chamadoComDono, responsavel: { id: 'u-1', nome: 'Analista Um' }, versao: 3 }),
+      );
+
+      fixture = TestBed.createComponent(DetalheChamado);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      component['assumirChamado']();
+      expect(component['modalReatribuicaoAberto']()).toBe(true);
+      expect(atribuirSpy).not.toHaveBeenCalled();
+
+      component['justificativaReatribuicao'].set('Curto demais');
+      expect(component['justificativaReatribuicaoValida']()).toBe(false);
+
+      component['justificativaReatribuicao'].set('Analista anterior em férias, assumindo atendimento.');
+      expect(component['justificativaReatribuicaoValida']()).toBe(true);
+
+      component['confirmarReatribuicao']();
+      expect(atribuirSpy).toHaveBeenCalledWith(
+        'chm-127',
+        'u-1',
+        'Analista anterior em férias, assumindo atendimento.',
+        2,
+      );
+      expect(component['modalReatribuicaoAberto']()).toBe(false);
+    });
+
+    it('deve exibir toast e recarregar o chamado ao receber 409 Conflict', () => {
+      const authService = TestBed.inject(AuthService);
+      vi.spyOn(authService, 'usuario').mockReturnValue({
+        id: 'u-1',
+        nome: 'Analista Um',
+        email: 'analista1@lumen.local',
+        perfil: 'ANALISTA_SUPORTE',
+      });
+      const chamadoSemDono = { ...mockDetalhe, responsavel: null, versao: 0 };
+      const chamadoAtualizado = {
+        ...mockDetalhe,
+        responsavel: { id: 'u-2', nome: 'Outro Analista' },
+        versao: 1,
+      };
+      const buscarSpy = vi
+        .spyOn(chamadoService, 'buscarPorId')
+        .mockReturnValueOnce(of(chamadoSemDono))
+        .mockReturnValueOnce(of(chamadoAtualizado));
+      const toastSpy = vi.spyOn(toastService, 'erro');
+      vi.spyOn(chamadoService, 'atribuirResponsavel').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Conflito', errors: ['Este chamado já foi assumido por Outro Analista.'] },
+            }),
+        ),
+      );
+
+      fixture = TestBed.createComponent(DetalheChamado);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      component['assumirChamado']();
+
+      expect(toastSpy).toHaveBeenCalledWith('Este chamado já foi assumido por Outro Analista.');
+      expect(buscarSpy).toHaveBeenCalledTimes(2);
+      expect(component['chamado']()?.responsavel?.nome).toBe('Outro Analista');
     });
   });
 });

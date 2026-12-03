@@ -1,0 +1,164 @@
+<div class="mx-auto max-w-2xl space-y-5">
+  <div class="flex items-center justify-between gap-3">
+    <div>
+      <a routerLink="/solicitante/chamados" class="text-xs font-semibold text-[#2d5bff] hover:underline">
+        ← Voltar para Meus Chamados
+      </a>
+      <h1 class="mt-1 text-xl font-bold tracking-tight text-[#14161b]">Abrir Chamado</h1>
+      <p class="mt-0.5 text-xs text-[#6b7280]">
+        Descreva o problema técnico da sua unidade. Nossa equipe de suporte responderá pelo portal e por e-mail.
+      </p>
+    </div>
+  </div>
+
+  @if (errosApi().length) {
+    <div class="rounded-xl border border-[#dc2626]/30 bg-[#fef2f2] p-4 text-xs text-[#b91c1c]" role="alert">
+      @for (erro of errosApi(); track erro) {
+        <p>{{ erro }}</p>
+      }
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="enviar()" class="space-y-4 rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="sol-unidade" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+          Unidade <span class="text-[#dc2626]">*</span>
+        </label>
+        <select
+          id="sol-unidade"
+          formControlName="unidadeId"
+          class="h-10 w-full rounded-lg border border-[#e2e5ec] bg-white px-3 text-xs text-[#14161b] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+        >
+          <option value="" disabled>{{ carregandoOpcoes() ? 'Carregando...' : 'Selecione a unidade' }}</option>
+          @for (u of unidades(); track u.id) {
+            <option [value]="u.id">{{ u.nome }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="sol-categoria" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+          Categoria do problema <span class="text-[#dc2626]">*</span>
+        </label>
+        <select
+          id="sol-categoria"
+          formControlName="categoriaId"
+          class="h-10 w-full rounded-lg border border-[#e2e5ec] bg-white px-3 text-xs text-[#14161b] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+        >
+          <option value="" disabled>{{ carregandoOpcoes() ? 'Carregando...' : 'Selecione a categoria' }}</option>
+          @for (c of categorias(); track c.id) {
+            <option [value]="c.id">{{ c.nome }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label for="sol-sistema" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+        Sistema / Equipamento <span class="font-normal text-[#9aa2b1]">(opcional)</span>
+      </label>
+      <select
+        id="sol-sistema"
+        formControlName="sistemaId"
+        class="h-10 w-full rounded-lg border border-[#e2e5ec] bg-white px-3 text-xs text-[#14161b] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+      >
+        <option value="">Não sei informar / Outro</option>
+        @for (s of sistemas(); track s.id) {
+          <option [value]="s.id">{{ s.nome }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <div class="mb-1.5 flex items-center justify-between">
+        <label for="sol-descricao" class="text-xs font-semibold text-[#363b47]">
+          O que está acontecendo? <span class="text-[#dc2626]">*</span>
+        </label>
+        <span class="text-[11px] text-[#6b7280] tabular-nums">{{ tamanhoDescricao() }}/2000</span>
+      </div>
+      <textarea
+        id="sol-descricao"
+        rows="4"
+        formControlName="descricao"
+        placeholder="Ex.: A impressora de etiquetas do guichê 2 exibe luz vermelha piscando e não imprime..."
+        class="w-full rounded-lg border border-[#e2e5ec] bg-white p-3 text-xs text-[#14161b] placeholder:text-[#9aa2b1] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+      ></textarea>
+      @if (form.controls.descricao.invalid && (form.controls.descricao.touched || form.controls.descricao.dirty)) {
+        <p class="mt-1 text-[11px] font-medium text-[#dc2626]">
+          Descreva o problema com pelo menos 10 caracteres.
+        </p>
+      }
+    </div>
+
+    <!-- Dropzone LGPD (HU21) -->
+    <div>
+      <label class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+        Anexar fotos ou documentos <span class="font-normal text-[#9aa2b1]">(opcional · até 5 arquivos)</span>
+      </label>
+
+      <div
+        role="note"
+        class="mb-2.5 flex items-start gap-2 rounded-lg border border-[#f59e0b]/40 bg-[#fffbeb] px-3 py-2 text-[11px] leading-relaxed text-[#92400e]"
+      >
+        <p>
+          <strong>Aviso LGPD (RN01):</strong> envie apenas fotos de equipamentos, prints de erro ou planilhas técnicas.
+          <strong>Não envie laudos, resultados de exames ou dados clínicos de pacientes.</strong>
+        </p>
+      </div>
+
+      <div
+        (dragover)="aoArrastar($event, true)"
+        (dragleave)="aoArrastar($event, false)"
+        (drop)="aoSoltar($event)"
+        (click)="inputArquivo.click()"
+        class="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition"
+        [class]="arrastando() ? 'border-[#2d5bff] bg-[#e8edff]/50' : 'border-[#e2e5ec] bg-white hover:border-[#9aa2b1]'"
+      >
+        <input
+          #inputArquivo
+          type="file"
+          multiple
+          accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,image/jpeg,image/png,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          (change)="aoSelecionarArquivos($event)"
+          class="hidden"
+        />
+        <p class="text-xs font-semibold text-[#14161b]">Arraste fotos ou documentos aqui, ou clique para selecionar</p>
+        <p class="mt-0.5 text-[11px] text-[#9aa2b1]">JPG, PNG, WebP, PDF, XLSX ou XLS · até 5 MB cada</p>
+      </div>
+
+      @if (erroAnexo(); as erro) {
+        <p class="mt-1 text-[11px] font-medium text-[#dc2626]">{{ erro }}</p>
+      }
+
+      @if (anexos().length) {
+        <ul class="mt-2.5 flex flex-wrap gap-2">
+          @for (item of anexos(); track item.id) {
+            <li class="inline-flex items-center gap-2 rounded-md border border-[#e2e5ec] bg-[#f8f9fc] px-2.5 py-1 text-xs text-[#363b47]">
+              <span class="max-w-[180px] truncate font-medium">{{ item.nome }}</span>
+              <span class="text-[10px] text-[#9aa2b1]">({{ item.tamanhoFormatado }})</span>
+              <button type="button" (click)="removerAnexo(item.id)" class="text-[#9aa2b1] hover:text-[#dc2626]">&times;</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="flex items-center justify-end gap-3 border-t border-[#e2e5ec] pt-4">
+      <a
+        routerLink="/solicitante/chamados"
+        class="rounded-lg border border-[#e2e5ec] bg-white px-4 py-2 text-xs font-semibold text-[#363b47] hover:bg-[#f8f9fc]"
+      >
+        Cancelar
+      </a>
+      <button
+        type="submit"
+        id="btn-enviar-novo-chamado-solicitante"
+        [disabled]="enviando() || carregandoOpcoes()"
+        class="rounded-lg bg-[#2d5bff] px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1e3fcc] disabled:opacity-60"
+      >
+        {{ enviando() ? 'Abrindo chamado...' : 'Abrir chamado' }}
+      </button>
+    </div>
+  </form>
+</div>

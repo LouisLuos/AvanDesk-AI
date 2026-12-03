@@ -35,8 +35,18 @@ import {
 } from '../../../shared/utils/contato';
 
 const LIMITE_DESCRICAO = 2000;
-const TAMANHO_MAXIMO_ANEXO = 10 * 1024 * 1024; // 10 MB
-const TIPOS_ANEXO = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
+const TAMANHO_MAXIMO_ANEXO = 5 * 1024 * 1024; // 5 MB (HU21)
+const MAXIMO_ANEXOS = 5;
+const TIPOS_ANEXO = [
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+];
+const EXTENSOES_ANEXO = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'xls'];
 const SIMILARIDADE_MINIMA = 0.25;
 const MAXIMO_DUPLICIDADES = 3;
 
@@ -140,7 +150,7 @@ export class NovoChamado implements OnInit {
       [Validators.required, Validators.minLength(10), Validators.maxLength(LIMITE_DESCRICAO)],
     ],
     prioridade: ['TRIAGEM' as OpcaoPrioridade],
-    atribuirAMim: [true],
+    atribuirAMim: [false],
   });
 
   private readonly valores = toSignal(this.form.valueChanges, {
@@ -273,13 +283,32 @@ export class NovoChamado implements OnInit {
     if (!arquivos?.length) return;
     this.erroAnexo.set(null);
     const validos: AnexoItem[] = [];
+    const disponiveis = MAXIMO_ANEXOS - this.anexos().length;
+    if (disponiveis <= 0) {
+      this.erroAnexo.set(`Limite máximo de ${MAXIMO_ANEXOS} anexos por chamado atingido.`);
+      return;
+    }
+
     for (const arquivo of Array.from(arquivos)) {
-      if (!TIPOS_ANEXO.includes(arquivo.type)) {
-        this.erroAnexo.set(`"${arquivo.name}" não é um arquivo PNG, JPG ou PDF válido.`);
+      if (validos.length >= disponiveis) {
+        this.erroAnexo.set(`Limite máximo de ${MAXIMO_ANEXOS} anexos por chamado atingido.`);
+        break;
+      }
+      if (arquivo.name.includes('..') || arquivo.name.includes('/') || arquivo.name.includes('\\')) {
+        this.erroAnexo.set(`"${arquivo.name}" possui caracteres inválidos no nome.`);
+        continue;
+      }
+      const extensao = arquivo.name.split('.').pop()?.toLowerCase() ?? '';
+      const extensaoValida = EXTENSOES_ANEXO.includes(extensao);
+      const mimeValido = !arquivo.type || TIPOS_ANEXO.includes(arquivo.type);
+      if (!extensaoValida || !mimeValido) {
+        this.erroAnexo.set(
+          `"${arquivo.name}" não é um formato permitido (JPG, PNG, WebP, PDF, XLSX ou XLS).`,
+        );
         continue;
       }
       if (arquivo.size > TAMANHO_MAXIMO_ANEXO) {
-        this.erroAnexo.set(`"${arquivo.name}" ultrapassa o limite de 10 MB.`);
+        this.erroAnexo.set(`"${arquivo.name}" ultrapassa o limite de 5 MB.`);
         continue;
       }
       validos.push({
@@ -362,20 +391,47 @@ export class NovoChamado implements OnInit {
     };
 
     this.enviando.set(true);
+    const anexosParaEnviar = this.anexos();
     this.chamadoService
       .registrar(payload)
-      .pipe(finalize(() => this.enviando.set(false)))
       .subscribe({
         next: (chamado) => {
-          // Dado de teste ou simulado nunca pode parecer real (seção 9.1): mostra a origem no aviso.
           const origem =
             chamado.origem_dado && chamado.origem_dado !== 'REAL'
               ? ` (dado ${chamado.origem_dado})`
               : '';
-          this.toast.sucesso(`Chamado ${chamado.codigo} registrado com sucesso${origem}.`);
-          this.router.navigate(['/chamados']);
+
+          if (anexosParaEnviar.length === 0) {
+            this.enviando.set(false);
+            this.toast.sucesso(`Chamado ${chamado.codigo} registrado com sucesso${origem}.`);
+            this.router.navigate(['/chamados']);
+            return;
+          }
+
+          forkJoin(
+            anexosParaEnviar.map((item) => this.chamadoService.uploadAnexo(chamado.id, item.arquivo)),
+          )
+            .pipe(finalize(() => this.enviando.set(false)))
+            .subscribe({
+              next: () => {
+                this.toast.sucesso(
+                  `Chamado ${chamado.codigo} registrado com ${anexosParaEnviar.length} anexo(s)${origem}.`,
+                );
+                this.router.navigate(['/chamados']);
+              },
+              error: (erroUpload) => {
+                const msg =
+                  extrairMensagensErro(erroUpload)[0] ??
+                  'Um ou mais anexos foram rejeitados pela validação de segurança.';
+                this.toast.erro(`Chamado ${chamado.codigo} criado, mas houve erro nos anexos: ${msg}`);
+                this.router.navigate(['/chamados', chamado.id]);
+              },
+            });
         },
-        error: (erro) => this.errosApi.set(extrairMensagensErro(erro)),
+        error: (erro) => {
+          this.enviando.set(false);
+          this.errosApi.set(extrairMensagensErro(erro));
+        },
       });
   }
 
@@ -390,7 +446,7 @@ export class NovoChamado implements OnInit {
       sistemaId: '',
       descricao: '',
       prioridade: 'TRIAGEM',
-      atribuirAMim: true,
+      atribuirAMim: false,
     });
     this.vinculadoId.set(null);
     this.anexos.set([]);

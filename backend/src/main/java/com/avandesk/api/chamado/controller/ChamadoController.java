@@ -5,6 +5,7 @@ import com.avandesk.api.chamado.dto.ChamadoRequest;
 import com.avandesk.api.chamado.dto.ChamadoResponse;
 import com.avandesk.api.chamado.dto.FilaChamadosResponse;
 import com.avandesk.api.chamado.dto.FiltroChamados;
+import com.avandesk.api.chamado.dto.OrdenacaoFila;
 import com.avandesk.api.chamado.dto.PrioridadeRequest;
 import com.avandesk.api.chamado.dto.RegistroContatoRequest;
 import com.avandesk.api.chamado.dto.ResolucaoRequest;
@@ -74,11 +75,14 @@ public class ChamadoController {
         @RequestParam(name = "sem_responsavel", defaultValue = "false") boolean semResponsavel,
         @RequestParam(name = "sem_prioridade", defaultValue = "false") boolean semPrioridade,
         @RequestParam(name = "meus", defaultValue = "false") boolean meus,
-        @RequestParam(name = "codigo", required = false) String codigo
+        @RequestParam(name = "codigo", required = false) String codigo,
+        @RequestParam(name = "ordenacao", defaultValue = "PADRAO") OrdenacaoFila ordenacao
     ) {
         FiltroChamados filtro = new FiltroChamados(
             status, unidadeId, prioridade, canalOrigem, responsavelId, semResponsavel, semPrioridade, codigo);
-        FilaChamadosResponse fila = filaChamadosService.listar(filtro, meus, pagina, tamanho);
+        FilaChamadosResponse fila = ordenacao == OrdenacaoFila.PADRAO
+            ? filaChamadosService.listar(filtro, meus, pagina, tamanho)
+            : filaChamadosService.listar(filtro, meus, pagina, tamanho, ordenacao);
         return ResponseEntity.ok(ApiResponse.sucesso(HttpStatus.OK, "Chamados recuperados com sucesso", fila));
     }
 
@@ -111,13 +115,17 @@ public class ChamadoController {
     }
 
     @PatchMapping("/{id}/responsavel")
-    @Operation(summary = "Assume ou reatribui o chamado (HU12)",
+    @Operation(summary = "Assume ou reatribui o chamado (HU12 / HU19)",
         description = "Para assumir, mande o próprio id. Só analista de suporte ativo pode ser responsável. "
-            + "Grava CHAMADO_ATRIBUIDO. Responde 200 com o detalhe; 404 para chamado ou usuário inexistente; "
-            + "422 para usuário de outro perfil ou inativo, mesmo responsável ou chamado encerrado.")
+            + "Na primeira atribuição grava CHAMADO_ATRIBUIDO; na reatribuição exige justificativa (mín. 15 caracteres) "
+            + "e grava CHAMADO_REATRIBUIDO. Responde 200 com o detalhe; 404 para chamado ou usuário inexistente; "
+            + "409 em colisão simultânea (@Version) ou versão desatualizada; 422 para perfil inválido, mesmo responsável, "
+            + "chamado encerrado ou ausência de justificativa na reatribuição.")
     public ResponseEntity<ApiResponse<ChamadoDetalheResponse>> atribuirResponsavel(
         @PathVariable UUID id, @Valid @RequestBody ResponsavelRequest request) {
-        ChamadoDetalheResponse chamado = chamadoService.atribuirResponsavel(id, request.responsavelId());
+        ChamadoDetalheResponse chamado = request.justificativa() == null && request.versao() == null
+            ? chamadoService.atribuirResponsavel(id, request.responsavelId())
+            : chamadoService.atribuirResponsavel(id, request.responsavelId(), request.justificativa(), request.versao());
         return ResponseEntity.ok(ApiResponse.sucesso(HttpStatus.OK, "Responsável atribuído com sucesso", chamado));
     }
 

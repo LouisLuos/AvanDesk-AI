@@ -1,11 +1,13 @@
 package com.avandesk.api.core.exception;
 
 import com.avandesk.api.core.dto.ApiResponse;
+import jakarta.persistence.OptimisticLockException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -64,6 +66,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflitoException.class)
     public ResponseEntity<ApiResponse<Void>> tratarConflito(ConflitoException ex) {
         return responder(HttpStatus.CONFLICT, "Conflito", List.of(ex.getMessage()));
+    }
+
+    @ExceptionHandler(TipoArquivoNaoSuportadoException.class)
+    public ResponseEntity<ApiResponse<Void>> tratarTipoArquivoNaoSuportado(TipoArquivoNaoSuportadoException ex) {
+        return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de arquivo não suportado", List.of(ex.getMessage()));
+    }
+
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ApiResponse<Void>> tratarConflitoConcorrencia(Exception ex) {
+        logger.warn("Conflito de concorrência otimista detectado: " + ex.getMessage());
+        return responder(HttpStatus.CONFLICT, "Conflito de concorrência",
+            List.of("Este chamado foi atualizado simultaneamente por outro usuário. Recarregue a página para ver o estado atual."));
     }
 
     @ExceptionHandler(Exception.class)

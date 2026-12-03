@@ -1,7 +1,7 @@
 /**
  * Chamado (HU01, HU02, HU05) — conforme docs/openapi-mvp.yaml.
  */
-export type CanalOrigem = 'LIGACAO' | 'PRESENCIAL' | 'WHATSAPP' | 'EMAIL';
+export type CanalOrigem = 'LIGACAO' | 'PRESENCIAL' | 'WHATSAPP' | 'EMAIL' | 'PORTAL';
 
 export const CANAIS_ORIGEM: ReadonlyArray<{ valor: CanalOrigem; rotulo: string }> = [
   { valor: 'LIGACAO', rotulo: 'Ligação' },
@@ -64,6 +64,7 @@ export type TipoEventoHistorico =
   | 'PRIORIDADE_DEFINIDA'
   | 'CHAMADO_TRIADO'
   | 'CHAMADO_ATRIBUIDO'
+  | 'CHAMADO_REATRIBUIDO'
   | 'CHAMADO_AGUARDANDO'
   | 'RETORNO_RECEBIDO'
   | 'CHAMADO_ESCALADO'
@@ -103,6 +104,7 @@ export interface RegistroContatoApiResponse {
   };
   registrado_por?: string | null;
   chamado_original?: ChamadoReferencia | null;
+  interna?: boolean;
 }
 
 export interface ResolucaoRequest {
@@ -185,6 +187,7 @@ export interface ChamadoDetalheApiResponse {
   registros_contato: RegistroContatoApiResponse[];
   escalonamentos?: EscalonamentoApiResponse[];
   historico: EventoHistoricoApiResponse[];
+  versao?: number;
 }
 
 /**
@@ -215,6 +218,17 @@ export interface RegistroContatoDetalhe {
   solicitanteContato: string;
   registradoPor?: string | null;
   chamadoOriginal?: ChamadoReferencia | null;
+  interna?: boolean;
+}
+
+export interface MensagemChatItem {
+  id: string;
+  canal: CanalOrigem;
+  direcao: DirecaoContato;
+  conteudo: string;
+  dataHoraLocal: string;
+  autorNome: string;
+  interna?: boolean;
 }
 
 export interface EscalonamentoDetalhe {
@@ -245,6 +259,17 @@ export interface RelatoVinculadoItem {
   descricao: string;
   vinculadoEm: string;
   vinculadoPor: string;
+}
+
+export interface AnexoApiResponse {
+  id: string;
+  chamado_id: string;
+  nome_original: string;
+  mime_type: string;
+  tamanho_bytes: number;
+  hash_sha256: string;
+  enviado_por_nome?: string | null;
+  criado_em: string;
 }
 
 export interface ItemSlaDetalhe {
@@ -299,6 +324,7 @@ export interface ChamadoDetalhe {
   origem_dado?: OrigemDado;
   chamado_principal?: ChamadoReferencia | null;
   chamados_mesclados?: ChamadoReferencia[];
+  versao?: number;
 }
 
 /**
@@ -387,6 +413,9 @@ export interface ChamadoResumo {
 /** Itens por página da fila (HU14). */
 export const TAMANHO_PAGINA_FILA = 20;
 
+/** Ordenação opcional da fila de chamados (HU14). */
+export type OrdenacaoFila = 'ATUALIZADO_DESC' | 'ATUALIZADO_ASC';
+
 /** Filtros da fila (GET /chamados). Todos opcionais; os informados se somam. */
 export interface FiltrosFila {
   status?: StatusChamado[];
@@ -400,6 +429,7 @@ export interface FiltrosFila {
   meus?: boolean;
   /** Código exato (LUM-AAAA-NNNNNN), sem diferenciar maiúsculas. */
   codigo?: string;
+  ordenacao?: OrdenacaoFila;
 }
 
 /** Página da fila, do mais recente para o mais antigo (GET /chamados). */
@@ -428,10 +458,12 @@ export interface TotalChamadosPorResponsavel {
   total: number;
 }
 
-/** Payload para atribuir/assumir responsável (HU12). */
+/** Payload para atribuir/assumir responsável (HU12 / HU19). */
 export interface ResponsavelRequest {
   responsavel_id: string;
   responsavelId?: string;
+  justificativa?: string | null;
+  versao?: number | null;
 }
 
 /** Payload para atualizar status do chamado (HU12). */
@@ -451,6 +483,7 @@ export interface RegistroContatoRequest {
   ocorrido_em?: string;
   solicitante?: Solicitante;
   identificador_externo?: string;
+  interna?: boolean;
 }
 
 export interface PrioridadeRequest {

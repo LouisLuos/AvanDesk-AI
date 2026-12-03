@@ -58,6 +58,9 @@ public class RegistroContato {
     @Column(name = "ocorrido_em", nullable = false)
     private Instant ocorridoEm;
 
+    @Column(nullable = false)
+    private boolean interna = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "registrado_por_id")
     private Usuario registradoPor;

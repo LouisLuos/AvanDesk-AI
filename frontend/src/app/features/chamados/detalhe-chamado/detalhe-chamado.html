@@ -419,6 +419,24 @@
           </div>
         </section>
 
+        <!-- Container Dedicado: Chat em Thread com o Solicitante (HU18) -->
+        <section id="card-chat-solicitante" aria-label="Conversa com o solicitante">
+          <app-chat-thread
+            [mensagens]="mensagensChat()"
+            perfil="ANALISTA"
+            titulo="Conversa com o Solicitante (Portal Web)"
+            subtitulo="Mensagens públicas vão para o Portal e disparam e-mail; notas internas ficam visíveis apenas para a TI."
+            [bloqueado]="chamadoEncerrado() || item.status === 'MESCLADO'"
+            [mensagemBloqueio]="'Chamado ' + rotuloStatus(item.status).toLowerCase() + ' não aceita novas mensagens no chat.'"
+            [enviando]="enviandoChat()"
+            [permitirNotaInterna]="true"
+            [pollingAtivo]="!chamadoEncerrado() && item.status !== 'MESCLADO'"
+            placeholder="Responda ao solicitante pelo Portal Web ou salve uma nota interna para a equipe..."
+            (enviarMensagem)="enviarMensagemPeloChat($event)"
+            (atualizarThread)="recarregarChatSilencioso()"
+          />
+        </section>
+
         <!-- Card Seção Registrar Nova Mensagem/Contato (RN16 / HU13) -->
         <section class="rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs" aria-labelledby="secao-registrar-contato-titulo">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e5ec] pb-4">
@@ -674,6 +692,11 @@
                       <span class="rounded bg-[#e8edff] px-2 py-0.5 text-[11px] font-semibold text-[#1e3fcc]">
                         {{ rotuloCanal(contato.canal) }}
                       </span>
+                      @if (contato.interna) {
+                        <span class="rounded bg-[#fef3c7] px-2 py-0.5 text-[10px] font-bold text-[#92400e]">
+                          Nota interna (só TI)
+                        </span>
+                      }
                       <span class="text-[11px] font-medium text-[#4b5563]">
                         {{ rotuloDirecaoContato(contato.direcao) }}
                       </span>
@@ -716,23 +739,104 @@
           }
         </section>
 
-        <!-- Card Evidências -->
-        <section class="rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs" aria-labelledby="secao-evidencias-titulo">
-          <h2 id="secao-evidencias-titulo" class="text-sm font-bold text-[#14161b]">
-            Evidências
-          </h2>
+        <!-- Card Evidências Ocultas por Padrão (HU21 / RN01 / RN06 / M12) -->
+        <section id="card-evidencias-chamado" class="rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs" aria-labelledby="secao-evidencias-titulo">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="secao-evidencias-titulo" class="text-sm font-bold text-[#14161b]">
+                Evidências e Anexos
+              </h2>
+              <p class="mt-0.5 text-[11px] text-[#6b7280]">
+                Ocultos por padrão (LGPD / RN06). Cada visualização registra auditoria imutável (M12).
+              </p>
+            </div>
+            @if (podeAnexarNoDetalhe()) {
+              <label
+                for="input-anexo-detalhe"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] px-3 py-1.5 text-xs font-semibold text-[#14161b] transition hover:border-[#2d5bff] hover:text-[#2d5bff]"
+              >
+                <input
+                  id="input-anexo-detalhe"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,image/jpeg,image/png,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  (change)="aoAnexarNoDetalhe($event)"
+                  [disabled]="enviandoAnexo()"
+                  class="hidden"
+                />
+                {{ enviandoAnexo() ? 'Enviando...' : '+ Anexar evidência' }}
+              </label>
+            }
+          </div>
 
-          @if (item.evidencias.length) {
+          @if (anexosChamado().length) {
+            <div class="mt-4 space-y-3">
+              @for (anexo of anexosChamado(); track anexo.id) {
+                <div class="rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] p-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#e2e5ec] bg-white text-[#64748b]">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                          <circle cx="9" cy="9" r="2" />
+                          <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                        </svg>
+                      </div>
+                      <div class="min-w-0 leading-tight">
+                        <p class="truncate text-xs font-semibold text-[#14161b]">{{ anexo.nome_original }}</p>
+                        <p class="mt-0.5 text-[11px] text-[#6b7280]">
+                          {{ formatarTamanhoBytes(anexo.tamanho_bytes) }} · {{ anexo.mime_type }}
+                        </p>
+                      </div>
+                    </div>
+
+                    @if (podeVisualizarAnexos()) {
+                      <div class="flex items-center gap-2">
+                        @if (anexosRevelados()[anexo.id]) {
+                          <button
+                            type="button"
+                            (click)="ocultarAnexoRevelado(anexo.id)"
+                            class="rounded-lg border border-[#e2e5ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#4b5563] transition hover:bg-[#f1f3f8]"
+                          >
+                            Ocultar
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            [id]="'btn-visualizar-anexo-' + anexo.id"
+                            [disabled]="carregandoAnexoId() === anexo.id"
+                            (click)="solicitarVisualizacaoAnexo(anexo)"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5bff] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1e3fcc] disabled:opacity-60"
+                          >
+                            {{ carregandoAnexoId() === anexo.id ? 'Carregando...' : 'Visualizar Evidência' }}
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <span
+                        class="rounded-md border border-[#f59e0b]/40 bg-[#fffbeb] px-2.5 py-1 text-[11px] font-semibold text-[#92400e]"
+                        title="Restrito pela RN06"
+                      >
+                        Restrito (RN06)
+                      </span>
+                    }
+                  </div>
+
+                  @if (anexosRevelados()[anexo.id]; as revelado) {
+                    <div class="mt-3 rounded-lg border border-[#e2e5ec] bg-white p-2">
+                      <img
+                        [src]="revelado.url"
+                        [alt]="revelado.nome"
+                        class="max-h-96 w-full rounded object-contain"
+                      />
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          } @else if (item.evidencias.length) {
             <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               @for (evidencia of item.evidencias; track evidencia.id) {
-                <div class="flex items-center gap-3 rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] p-3 transition hover:bg-[#e8edff]/30">
-                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#e2e5ec] bg-white text-[#9aa2b1]">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-                      <circle cx="9" cy="9" r="2" />
-                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-                    </svg>
-                  </div>
+                <div class="flex items-center gap-3 rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] p-3">
                   <div class="min-w-0 flex-1 leading-tight">
                     <p class="truncate text-xs font-semibold text-[#14161b]">{{ evidencia.nome }}</p>
                     <p class="mt-0.5 text-[11px] text-[#6b7280]">Enviado às {{ evidencia.enviadoAs }}</p>
@@ -744,6 +848,45 @@
             <p class="mt-3 text-xs text-[#9aa2b1]">Nenhuma evidência anexada a este chamado.</p>
           }
         </section>
+
+        @if (anexoParaConfirmar(); as anexoModal) {
+          <div
+            id="modal-confirmar-visualizacao-anexo"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-modal-auditoria-anexo"
+          >
+            <div class="w-full max-w-md rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xl">
+              <h3 id="titulo-modal-auditoria-anexo" class="text-sm font-bold text-[#14161b]">
+                Confirmar visualização auditada (LGPD / M12)
+              </h3>
+              <p class="mt-2 text-xs leading-relaxed text-[#4b5563]">
+                Você está prestes a visualizar a evidência
+                <strong class="text-[#14161b]">{{ anexoModal.nome_original }}</strong>.
+                Esta ação registrará o evento imutável <strong>ANEXO_VISUALIZADO</strong> com seu usuário e data/hora no histórico do chamado.
+              </p>
+              <div class="mt-5 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  id="btn-cancelar-visualizacao-anexo"
+                  (click)="cancelarVisualizacaoAnexo()"
+                  class="rounded-lg border border-[#e2e5ec] bg-white px-4 py-2 text-xs font-semibold text-[#363b47] hover:bg-[#f8f9fc]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  id="btn-confirmar-visualizacao-anexo"
+                  (click)="confirmarVisualizacaoAnexo()"
+                  class="rounded-lg bg-[#2d5bff] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e3fcc]"
+                >
+                  Confirmar e Visualizar
+                </button>
+              </div>
+            </div>
+          </div>
+        }
 
         <!-- Card Histórico (Linha do Tempo Cronológica — HU02) -->
         <section class="rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xs" aria-labelledby="secao-historico-titulo">
@@ -2045,6 +2188,88 @@
                 Mesclando...
               } @else {
                 Confirmar mesclagem
+              }
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Modal de Justificativa de Reatribuição (HU19) -->
+    @if (modalReatribuicaoAberto()) {
+      <div
+        id="modal-reatribuicao"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-modal-reatribuicao"
+      >
+        <div class="w-full max-w-md rounded-2xl border border-[#e2e5ec] bg-white p-6 shadow-xl">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 id="titulo-modal-reatribuicao" class="text-base font-bold text-[#14161b]">
+                Justificar reatribuição
+              </h3>
+              <p class="mt-1 text-xs text-[#6b7280]">
+                Este chamado já está sob responsabilidade de
+                <strong class="text-[#14161b]">{{ item.responsavel?.nome }}</strong>.
+                Informe o motivo da troca para registro na auditoria.
+              </p>
+            </div>
+            <button
+              type="button"
+              [disabled]="salvando()"
+              (click)="fecharModalReatribuicao()"
+              aria-label="Fechar modal de reatribuição"
+              class="rounded-lg p-1 text-[#9aa2b1] hover:bg-[#f1f3f8] hover:text-[#14161b] cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="mt-4 space-y-2">
+            <label for="input-justificativa-reatribuicao" class="block text-xs font-semibold text-[#363b47]">
+              Justificativa <span class="text-[#dc2626]">*</span>
+            </label>
+            <textarea
+              id="input-justificativa-reatribuicao"
+              rows="4"
+              [value]="justificativaReatribuicao()"
+              (input)="justificativaReatribuicao.set($any($event.target).value)"
+              placeholder="Ex.: Analista atual entrou em férias / escalação técnica para atendimento imediato."
+              class="w-full rounded-lg border border-[#e2e5ec] bg-white px-3 py-2 text-xs text-[#14161b] placeholder:text-[#9aa2b1] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+            ></textarea>
+            <div class="flex items-center justify-between text-[11px]">
+              <span [class]="justificativaReatribuicaoValida() ? 'text-[#15803d]' : 'text-[#6b7280]'">
+                Mínimo de 15 caracteres
+              </span>
+              <span class="tabular-nums text-[#6b7280]">
+                {{ justificativaReatribuicao().trim().length }}/15
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#f1f3f8] pt-4">
+            <button
+              type="button"
+              [disabled]="salvando()"
+              (click)="fecharModalReatribuicao()"
+              class="rounded-lg border border-[#e2e5ec] bg-white px-4 py-2 text-xs font-semibold text-[#4b5563] hover:bg-[#f8f9fc] disabled:opacity-50 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              id="btn-confirmar-reatribuicao"
+              [disabled]="salvando() || !justificativaReatribuicaoValida()"
+              (click)="confirmarReatribuicao()"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5bff] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1e3fcc] disabled:opacity-50 cursor-pointer"
+            >
+              @if (salvando()) {
+                <span class="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                Reatribuindo...
+              } @else {
+                Confirmar reatribuição
               }
             </button>
           </div>

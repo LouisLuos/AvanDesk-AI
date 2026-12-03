@@ -12,6 +12,7 @@ import com.avandesk.api.chamado.dto.PrioridadeRequest;
 import com.avandesk.api.chamado.dto.RegistroContatoRequest;
 import com.avandesk.api.chamado.dto.ResolucaoRequest;
 import com.avandesk.api.chamado.dto.StatusRequest;
+import com.avandesk.api.chamado.entity.CanalOrigem;
 import com.avandesk.api.chamado.entity.Chamado;
 import com.avandesk.api.chamado.entity.DirecaoContato;
 import com.avandesk.api.chamado.entity.Escalonamento;
@@ -75,11 +76,6 @@ public class ChamadoService {
 
     @Transactional
     public ChamadoResponse registrar(ChamadoRequest request) {
-        Unidade unidade = unidadeService.obterAtivaParaNovoChamado(request.unidadeId());
-        Categoria categoria = categoriaService.obterAtivaParaNovoChamado(request.categoriaId());
-        SistemaEquipamento sistema = request.sistemaEquipamentoId() == null
-            ? null
-            : sistemaEquipamentoService.obterAtivoParaNovoChamado(request.sistemaEquipamentoId());
         Usuario autor = usuarioLogadoService.obterUsuarioLogado();
         boolean atribuirAoAutor = Boolean.TRUE.equals(request.atribuirAMim());
         if (atribuirAoAutor) {
@@ -88,6 +84,52 @@ public class ChamadoService {
         Solicitante solicitante = solicitanteService.identificarOuCriar(
             request.solicitante().nome(), request.solicitante().email(), request.solicitante().telefone());
 
+        return persistirNovoChamado(
+            request.unidadeId(),
+            request.canalOrigem(),
+            solicitante,
+            autor,
+            request.descricao(),
+            request.categoriaId(),
+            request.sistemaEquipamentoId(),
+            request.prioridade(),
+            request.registroIniciadoEm(),
+            atribuirAoAutor
+        );
+    }
+
+    /**
+     * Abertura de chamado pelo próprio solicitante autenticado via Portal Web (HU18).
+     */
+    @Transactional
+    public ChamadoResponse registrarPeloPortal(
+        UUID unidadeId, Solicitante solicitante, Usuario autor,
+        String descricao, UUID categoriaId, UUID sistemaEquipamentoId
+    ) {
+        return persistirNovoChamado(
+            unidadeId,
+            CanalOrigem.PORTAL,
+            solicitante,
+            autor,
+            descricao,
+            categoriaId,
+            sistemaEquipamentoId,
+            null,
+            null,
+            false
+        );
+    }
+
+    private ChamadoResponse persistirNovoChamado(
+        UUID unidadeId, CanalOrigem canalOrigem, Solicitante solicitante, Usuario autor,
+        String descricao, UUID categoriaId, UUID sistemaEquipamentoId,
+        Prioridade prioridade, Instant registroIniciadoEm, boolean atribuirAoAutor
+    ) {
+        Unidade unidade = unidadeService.obterAtivaParaNovoChamado(unidadeId);
+        Categoria categoria = categoriaService.obterAtivaParaNovoChamado(categoriaId);
+        SistemaEquipamento sistema = sistemaEquipamentoId == null
+            ? null
+            : sistemaEquipamentoService.obterAtivoParaNovoChamado(sistemaEquipamentoId);
 
         Instant abertoEm = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
@@ -95,17 +137,17 @@ public class ChamadoService {
         chamado.setCodigo(gerarCodigo(abertoEm));
         chamado.setUnidade(unidade);
         chamado.setSolicitante(solicitante);
-        chamado.setCanalOrigem(request.canalOrigem());
-        chamado.setDescricao(request.descricao().trim());
+        chamado.setCanalOrigem(canalOrigem);
+        chamado.setDescricao(descricao.trim());
         chamado.setCategoria(categoria);
         chamado.setSistemaEquipamento(sistema);
         chamado.setCriadoPor(autor);
         chamado.setAbertoEm(abertoEm);
-        chamado.setRegistroIniciadoEm(validarInicioRegistro(request.registroIniciadoEm(), abertoEm));
+        chamado.setRegistroIniciadoEm(validarInicioRegistro(registroIniciadoEm, abertoEm));
         chamado.setOrigemDado(nexoProperties.origemDado());
-        if (request.prioridade() != null) {
-            chamado.setPrioridadeSugerida(request.prioridade());
-            chamado.setPrioridadeFinal(request.prioridade());
+        if (prioridade != null) {
+            chamado.setPrioridadeSugerida(prioridade);
+            chamado.setPrioridadeFinal(prioridade);
         }
         chamadoRepository.save(chamado);
 
@@ -116,6 +158,7 @@ public class ChamadoService {
         contato.setDirecao(DirecaoContato.RECEBIDO);
         contato.setConteudo(chamado.getDescricao());
         contato.setOcorridoEm(abertoEm);
+        contato.setInterna(false);
         contato.setRegistradoPor(autor);
         contato.setOrigemDado(chamado.getOrigemDado());
         registroContatoRepository.save(contato);
@@ -151,6 +194,7 @@ public class ChamadoService {
             : solicitanteService.identificarOuCriar(
                 request.solicitante().nome(), request.solicitante().email(), request.solicitante().telefone());
         DirecaoContato direcao = request.direcao() == null ? DirecaoContato.RECEBIDO : request.direcao();
+        boolean ehInterna = Boolean.TRUE.equals(request.interna());
         Usuario autor = usuarioLogadoService.obterUsuarioLogado();
 
         RegistroContato contato = new RegistroContato();
@@ -161,17 +205,22 @@ public class ChamadoService {
         contato.setIdentificadorExterno(identificadorExterno);
         contato.setConteudo(request.conteudo().trim());
         contato.setOcorridoEm(ocorridoEm);
+        contato.setInterna(ehInterna);
         contato.setRegistradoPor(autor);
         contato.setOrigemDado(chamado.getOrigemDado());
         registroContatoRepository.save(contato);
 
-        if (direcao == DirecaoContato.ENVIADO) {
+        if (direcao == DirecaoContato.ENVIADO && !ehInterna) {
             registrarPrimeiraResposta(chamado);
+            eventoHistoricoService.notificarMensagemPublica(chamado, contato.getId());
         }
         Map<String, Object> dados = new LinkedHashMap<>();
         dados.put("registro_contato_id", contato.getId().toString());
         dados.put("canal", contato.getCanal().name());
         dados.put("direcao", direcao.name());
+        if (ehInterna) {
+            dados.put("interna", true);
+        }
         eventoHistoricoService.registrar(chamado, TipoEvento.REGISTRO_DE_CONTATO_RECEBIDO, autor, dados);
 
         return montarDetalhe(chamado);
@@ -184,22 +233,37 @@ public class ChamadoService {
 
     @Transactional
     public ChamadoDetalheResponse atribuirResponsavel(UUID id, UUID responsavelId) {
+        return atribuirResponsavel(id, responsavelId, null, null);
+    }
+
+    @Transactional
+    public ChamadoDetalheResponse atribuirResponsavel(
+        UUID id, UUID responsavelId, String justificativa, Long versaoEsperada
+    ) {
         Chamado chamado = buscarParaDetalhe(id);
-        if (chamado.getStatus().encerrado()) {
-            throw new OperacaoNaoPermitidaException(
-                "Não é possível atribuir um chamado com status %s.".formatted(chamado.getStatus()));
+        if (versaoEsperada != null && !versaoEsperada.equals(chamado.getVersao())) {
+            Usuario donoAtual = chamado.getResponsavel();
+            if (donoAtual != null) {
+                throw new com.avandesk.api.core.exception.ConflitoException(
+                    "Este chamado já foi assumido por %s.".formatted(donoAtual.getNome()));
+            }
+            throw new com.avandesk.api.core.exception.ConflitoException(
+                "Este chamado foi atualizado por outro usuário. Recarregue a página e tente novamente.");
         }
         Usuario responsavel = usuarioService.obterAnalistaAtivo(responsavelId);
-        Usuario anterior = chamado.getResponsavel();
-        if (anterior != null && anterior.getId().equals(responsavel.getId())) {
-            throw new OperacaoNaoPermitidaException("O chamado já está com este responsável.");
-        }
+        Usuario anterior = chamado.atribuirResponsavel(responsavel, justificativa);
         Usuario autor = usuarioLogadoService.obterUsuarioLogado();
 
-        chamado.setResponsavel(responsavel);
         registrarPrimeiraResposta(chamado);
-        eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_ATRIBUIDO, autor,
-            dadosDaAtribuicao(responsavel, anterior));
+        chamadoRepository.flush();
+
+        if (anterior != null) {
+            eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_REATRIBUIDO, autor,
+                dadosDaReatribuicao(responsavel, anterior, justificativa.trim()));
+        } else {
+            eventoHistoricoService.registrar(chamado, TipoEvento.CHAMADO_ATRIBUIDO, autor,
+                dadosDaAtribuicao(responsavel, null));
+        }
 
         return montarDetalhe(chamado);
     }
@@ -402,6 +466,14 @@ public class ChamadoService {
             dados.put("responsavel_anterior_id", anterior.getId().toString());
             dados.put("responsavel_anterior_nome", anterior.getNome());
         }
+        return dados;
+    }
+
+    private static Map<String, Object> dadosDaReatribuicao(
+        Usuario responsavel, Usuario anterior, String justificativa
+    ) {
+        Map<String, Object> dados = dadosDaAtribuicao(responsavel, anterior);
+        dados.put("justificativa", justificativa);
         return dados;
     }
 

@@ -5,6 +5,7 @@ import com.avandesk.api.core.config.NexoProperties;
 import com.avandesk.api.core.exception.RegraNegocioException;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.AlertasProcessoDto;
+import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ChamadosPorUnidadeDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.IndicadoresProcessoDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.KpiChamadosAbertosDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.KpiMetaPercentualDto;
@@ -13,17 +14,23 @@ import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.KpisPrincipaisDt
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.PeriodoAnalisadoDto;
 import com.avandesk.api.dashboard.repository.DashboardRepository;
 import com.avandesk.api.dashboard.repository.DashboardRepository.ResumoIndicadoresRow;
-import lombok.RequiredArgsConstructor;
+import com.avandesk.api.usuario.entity.PerfilUsuario;
+import com.avandesk.api.usuario.entity.Usuario;
+import com.avandesk.api.usuario.service.UsuarioLogadoService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class DashboardService {
 
     public static final double META_INICIAL_RASTREABILIDADE_M01 = 90.0;
@@ -34,9 +41,28 @@ public class DashboardService {
 
     private final DashboardRepository dashboardRepository;
     private final NexoProperties nexoProperties;
+    private final UsuarioLogadoService usuarioLogadoService;
+
+    @Autowired
+    public DashboardService(
+        DashboardRepository dashboardRepository,
+        NexoProperties nexoProperties,
+        UsuarioLogadoService usuarioLogadoService
+    ) {
+        this.dashboardRepository = dashboardRepository;
+        this.nexoProperties = nexoProperties;
+        this.usuarioLogadoService = usuarioLogadoService;
+    }
+
+    public DashboardService(DashboardRepository dashboardRepository, NexoProperties nexoProperties) {
+        this(dashboardRepository, nexoProperties, null);
+    }
 
     @Transactional(readOnly = true)
     public DashboardMetricasResponse consultarMetricas(Instant inicio, Instant fim, UUID unidadeId) {
+        UUID unidadeEfetiva = resolverUnidadeEfetiva(unidadeId);
+        boolean restritoAUnidade = ehGestorUnidadeSemLideranca();
+
         Instant fimEfetivo = (fim != null ? fim : Instant.now()).truncatedTo(ChronoUnit.MICROS);
         Instant inicioEfetivo = (inicio != null ? inicio : fimEfetivo.minus(JANELA_PADRAO))
             .truncatedTo(ChronoUnit.MICROS);
@@ -55,7 +81,7 @@ public class DashboardService {
         OrigemDado origemDado = nexoProperties.origemDado();
 
         ResumoIndicadoresRow resumo = dashboardRepository.buscarResumoIndicadores(
-            inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeId, origemDado
+            inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeEfetiva, origemDado
         );
 
         KpisPrincipaisDto kpis = montarKpisPrincipais(resumo);
@@ -79,19 +105,58 @@ public class DashboardService {
             indicadores97.m12IncidentesPrivacidade() > 0
         );
 
+        List<ChamadosPorUnidadeDto> porUnidade = dashboardRepository.buscarChamadosPorUnidade(
+            inicioEfetivo, fimEfetivo, origemDado
+        );
+        if (restritoAUnidade && unidadeEfetiva != null) {
+            porUnidade = porUnidade.stream()
+                .filter(u -> unidadeEfetiva.equals(u.unidadeId()))
+                .toList();
+        }
+
         return new DashboardMetricasResponse(
-            new PeriodoAnalisadoDto(inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeId),
+            new PeriodoAnalisadoDto(inicioEfetivo, fimEfetivo, inicioPeriodoAnterior, fimPeriodoAnterior, unidadeEfetiva),
             kpis,
             indicadores97,
             alertas,
-            dashboardRepository.buscarChamadosPorUnidade(inicioEfetivo, fimEfetivo, origemDado),
-            dashboardRepository.buscarChamadosAbertosPorResponsavel(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarSlaPorPrioridade(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarProblemasRecorrentes(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarTempoEmTerceiros(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarVolumePorCategoria(inicioEfetivo, fimEfetivo, unidadeId, origemDado),
-            dashboardRepository.buscarVolumePorEquipamento(inicioEfetivo, fimEfetivo, unidadeId, origemDado)
+            porUnidade,
+            dashboardRepository.buscarChamadosAbertosPorResponsavel(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado),
+            dashboardRepository.buscarSlaPorPrioridade(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado),
+            dashboardRepository.buscarProblemasRecorrentes(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado),
+            dashboardRepository.buscarTempoEmTerceiros(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado),
+            dashboardRepository.buscarVolumePorCategoria(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado),
+            dashboardRepository.buscarVolumePorEquipamento(inicioEfetivo, fimEfetivo, unidadeEfetiva, origemDado)
         );
+    }
+
+    private UUID resolverUnidadeEfetiva(UUID unidadeId) {
+        if (!ehGestorUnidadeSemLideranca() || usuarioLogadoService == null) {
+            return unidadeId;
+        }
+        Usuario usuario = usuarioLogadoService.obterUsuarioLogado();
+        if (usuario.getPerfil() != PerfilUsuario.GESTOR_UNIDADE) {
+            return unidadeId;
+        }
+        if (usuario.getUnidade() == null) {
+            throw new AccessDeniedException("Gestor de unidade não possui unidade vinculada.");
+        }
+        UUID unidadeGestor = usuario.getUnidade().getId();
+        if (unidadeId != null && !unidadeId.equals(unidadeGestor)) {
+            throw new AccessDeniedException("Gestor de unidade só pode consultar métricas da própria unidade.");
+        }
+        return unidadeGestor;
+    }
+
+    private boolean ehGestorUnidadeSemLideranca() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        boolean ehGestor = auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_GESTOR_UNIDADE".equals(a.getAuthority()));
+        boolean ehLideranca = auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_LIDERANCA_TI".equals(a.getAuthority()));
+        return ehGestor && !ehLideranca;
     }
 
     private static KpisPrincipaisDto montarKpisPrincipais(ResumoIndicadoresRow r) {

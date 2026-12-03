@@ -28,6 +28,11 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 35MB
+
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
@@ -60,12 +65,19 @@ nexo:
       habilitado: true
       remetente: nao-responda@lumen.local
       intervalo-reenvio: PT1M
+      url-portal: http://localhost:4200
   solicitantes:
     restringir-dominio-email: false
     dominios-permitidos: lumen.local,lumen.com.br
     validade-token-verificacao: PT24H
     intervalo-reenvio: PT60S
     url-verificacao: http://localhost:4200/verificar-email
+  storage:
+    provider: ${NEXO_STORAGE_PROVIDER:local}
+    bucket: ${SUPABASE_STORAGE_BUCKET:chamados-anexos}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    local-dir: ${NEXO_STORAGE_LOCAL_DIR:${java.io.tmpdir}/nexo-anexos}
 
 springdoc:
   api-docs:

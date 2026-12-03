@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnDestroy,
   OnInit,
   computed,
   inject,
@@ -14,6 +15,7 @@ import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
+  AnexoApiResponse,
   CANAIS_ORIGEM,
   CanalOrigem,
   ChamadoDetalhe,
@@ -23,6 +25,7 @@ import {
   EscalonamentoRequest,
   FechamentoRequest,
   ItemVerificacao,
+  MensagemChatItem,
   MotivoEspera,
   PrioridadeChamado,
   PrioridadeRequest,
@@ -34,6 +37,7 @@ import {
   VerificacaoEncerramento,
 } from '../../../shared/models/chamado.model';
 import { extrairMensagensErro } from '../../../shared/utils/api-error';
+import { ChatThreadComponent } from '../../../shared/components/chat-thread/chat-thread';
 import {
   emailValido,
   normalizarEmail,
@@ -45,11 +49,11 @@ const TAMANHO_MINIMO_JUSTIFICATIVA_ENCERRAMENTO = 15;
 
 @Component({
   selector: 'app-detalhe-chamado',
-  imports: [RouterLink],
+  imports: [RouterLink, ChatThreadComponent],
   templateUrl: './detalhe-chamado.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DetalheChamado implements OnInit {
+export class DetalheChamado implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly chamadoService = inject(ChamadoService);
   private readonly authService = inject(AuthService);
@@ -75,6 +79,45 @@ export class DetalheChamado implements OnInit {
   protected readonly prioridadeManual = signal<PrioridadeChamado | null>(null);
   protected readonly justificativaPrioridade = signal('');
   protected readonly salvandoPrioridade = signal(false);
+
+  // Estados da Galeria Oculta de Anexos e Auditoria (HU21 / RN06 / M12)
+  protected readonly anexosChamado = signal<AnexoApiResponse[]>([]);
+  protected readonly anexoParaConfirmar = signal<AnexoApiResponse | null>(null);
+  protected readonly carregandoAnexoId = signal<string | null>(null);
+  protected readonly enviandoAnexo = signal(false);
+  protected readonly enviandoChat = signal(false);
+  protected readonly anexosRevelados = signal<Record<string, { url: string; mimeType: string; nome: string }>>({});
+
+  protected readonly mensagensChat = computed<MensagemChatItem[]>(() => {
+    const item = this.chamado();
+    if (!item?.registrosContato?.length) return [];
+    return item.registrosContato.map((c) => ({
+      id: c.id,
+      canal: c.canal,
+      direcao: c.direcao,
+      conteudo: c.conteudo,
+      dataHoraLocal: c.dataHoraLocal,
+      autorNome:
+        c.direcao === 'RECEBIDO'
+          ? c.solicitanteNome
+          : c.registradoPor?.trim() || 'Equipe de Suporte',
+      interna: Boolean(c.interna),
+    }));
+  });
+
+  protected readonly podeVisualizarAnexos = computed<boolean>(() => {
+    const perfil = this.authService.usuario()?.perfil;
+    return perfil === 'ANALISTA_SUPORTE' || perfil === 'SOLICITANTE';
+  });
+
+  protected readonly podeAnexarNoDetalhe = computed<boolean>(() => {
+    const perfil = this.authService.usuario()?.perfil;
+    return (
+      !this.chamadoEncerrado() &&
+      this.anexosChamado().length < 5 &&
+      (perfil === 'ANALISTA_SUPORTE' || perfil === 'ADMIN' || perfil === 'SOLICITANTE')
+    );
+  });
 
   protected readonly somaNotas = computed<number>(() => {
     return this.severidade() + this.urgencia() + this.impacto();
@@ -532,6 +575,10 @@ export class DetalheChamado implements OnInit {
     this.carregarDetalhes();
   }
 
+  ngOnDestroy(): void {
+    Object.values(this.anexosRevelados()).forEach((item) => URL.revokeObjectURL(item.url));
+  }
+
   protected carregarDetalhes(): void {
     const id = this.idChamado();
     if (!id) {
@@ -550,6 +597,7 @@ export class DetalheChamado implements OnInit {
         next: (dados) => {
           this.chamado.set(dados);
           this.inicializarMatriz(dados);
+          this.carregarAnexos(id);
         },
         error: (err) => {
           const msgApi = extrairMensagensErro(err)[0];
@@ -563,8 +611,16 @@ export class DetalheChamado implements OnInit {
       });
   }
 
+  /** Estado do modal de reatribuição com justificativa obrigatória (HU19). */
+  protected readonly modalReatribuicaoAberto = signal(false);
+  protected readonly justificativaReatribuicao = signal('');
+  protected readonly justificativaReatribuicaoValida = computed(
+    () => this.justificativaReatribuicao().trim().length >= 15,
+  );
+
   /**
-   * Assume a responsabilidade do chamado para o analista logado (HU12).
+   * Assume a responsabilidade do chamado para o analista logado (HU12 / HU19).
+   * Se o chamado já possuir responsável, abre o modal exigindo justificativa (mín. 15 caracteres).
    */
   protected assumirChamado(): void {
     const u = this.usuarioLogado();
@@ -573,21 +629,61 @@ export class DetalheChamado implements OnInit {
       return;
     }
 
-    const id = this.idChamado();
-    if (!id) return;
+    if (this.chamado()?.responsavel) {
+      this.justificativaReatribuicao.set('');
+      this.modalReatribuicaoAberto.set(true);
+      return;
+    }
 
+    this.executarAtribuicao(null);
+  }
+
+  protected fecharModalReatribuicao(): void {
+    this.modalReatribuicaoAberto.set(false);
+    this.justificativaReatribuicao.set('');
+  }
+
+  protected confirmarReatribuicao(): void {
+    if (!this.justificativaReatribuicaoValida()) {
+      this.toast.erro('Informe uma justificativa com no mínimo 15 caracteres para reatribuir o chamado.');
+      return;
+    }
+    this.executarAtribuicao(this.justificativaReatribuicao().trim());
+  }
+
+  private executarAtribuicao(justificativa: string | null): void {
+    const u = this.usuarioLogado();
+    const id = this.idChamado();
+    if (!u || !id) return;
+
+    const versao = this.chamado()?.versao ?? null;
     this.salvando.set(true);
-    this.chamadoService
-      .atribuirResponsavel(id, u.id)
+    const chamada =
+      justificativa !== null || versao !== null
+        ? this.chamadoService.atribuirResponsavel(id, u.id, justificativa, versao)
+        : this.chamadoService.atribuirResponsavel(id, u.id);
+
+    chamada
       .pipe(finalize(() => this.salvando.set(false)))
       .subscribe({
         next: (dadosAtualizados) => {
           this.chamado.set(dadosAtualizados);
-          this.toast.sucesso('Você assumiu o chamado com sucesso!');
+          this.modalReatribuicaoAberto.set(false);
+          this.justificativaReatribuicao.set('');
+          this.toast.sucesso(
+            justificativa
+              ? 'Chamado reatribuído para você com sucesso!'
+              : 'Você assumiu o chamado com sucesso!',
+          );
         },
         error: (err) => {
           const msgApi = extrairMensagensErro(err)[0] ?? 'Erro ao assumir o chamado.';
           this.toast.erro(msgApi);
+          if (err?.status === 409) {
+            this.modalReatribuicaoAberto.set(false);
+            this.justificativaReatribuicao.set('');
+            this.carregarDetalhes();
+          }
         },
       });
   }
@@ -1188,6 +1284,7 @@ export class DetalheChamado implements OnInit {
       WHATSAPP: 'WhatsApp',
       EMAIL: 'E-mail',
       PRESENCIAL: 'Presencial',
+      PORTAL: 'Portal Web',
     };
     return rotulos[canal] ?? canal;
   }
@@ -1297,5 +1394,158 @@ export class DetalheChamado implements OnInit {
           this.toast.erro(msg);
         },
       });
+  }
+
+  // ==================== Anexos / Evidências (HU21 / RN06 / M12) ====================
+
+  protected carregarAnexos(chamadoId: string): void {
+    this.chamadoService.listarAnexos(chamadoId).subscribe({
+      next: (lista) => this.anexosChamado.set(lista),
+      error: () => this.anexosChamado.set([]),
+    });
+  }
+
+  protected formatarTamanhoBytes(bytes: number): string {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  protected ehImagemAnexo(mimeType: string): boolean {
+    return mimeType.startsWith('image/');
+  }
+
+  protected solicitarVisualizacaoAnexo(anexo: AnexoApiResponse): void {
+    if (!this.podeVisualizarAnexos()) {
+      this.toast.erro(
+        'Acesso negado (RN06): apenas analistas de suporte e o solicitante autor podem visualizar evidências.',
+      );
+      return;
+    }
+    this.anexoParaConfirmar.set(anexo);
+  }
+
+  protected cancelarVisualizacaoAnexo(): void {
+    this.anexoParaConfirmar.set(null);
+  }
+
+  protected confirmarVisualizacaoAnexo(): void {
+    const anexo = this.anexoParaConfirmar();
+    if (!anexo) return;
+
+    this.carregandoAnexoId.set(anexo.id);
+    this.anexoParaConfirmar.set(null);
+
+    this.chamadoService
+      .obterConteudoAnexo(anexo.id)
+      .pipe(finalize(() => this.carregandoAnexoId.set(null)))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          if (this.ehImagemAnexo(anexo.mime_type)) {
+            this.anexosRevelados.update((atual) => {
+              const anterior = atual[anexo.id];
+              if (anterior) URL.revokeObjectURL(anterior.url);
+              return { ...atual, [anexo.id]: { url, mimeType: anexo.mime_type, nome: anexo.nome_original } };
+            });
+          } else {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = anexo.nome_original;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          }
+          this.toast.sucesso('Visualização auditada (ANEXO_VISUALIZADO) registrada no histórico.');
+          this.carregarDetalhes();
+        },
+        error: (err) => {
+          if (err?.status === 403) {
+            this.toast.erro(
+              'Acesso negado (RN06): seu perfil não tem permissão para visualizar ou baixar anexos.',
+            );
+          } else {
+            const msg = extrairMensagensErro(err)[0] ?? 'Não foi possível carregar a evidência.';
+            this.toast.erro(msg);
+          }
+        },
+      });
+  }
+
+  protected ocultarAnexoRevelado(anexoId: string): void {
+    this.anexosRevelados.update((atual) => {
+      const alvo = atual[anexoId];
+      if (alvo) URL.revokeObjectURL(alvo.url);
+      const copia = { ...atual };
+      delete copia[anexoId];
+      return copia;
+    });
+  }
+
+  protected aoAnexarNoDetalhe(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    const chamadoId = this.idChamado();
+    if (!arquivo || !chamadoId) return;
+
+    if (arquivo.size > 5 * 1024 * 1024) {
+      this.toast.erro(`"${arquivo.name}" ultrapassa o limite máximo de 5 MB.`);
+      return;
+    }
+
+    this.enviandoAnexo.set(true);
+    this.chamadoService
+      .uploadAnexo(chamadoId, arquivo)
+      .pipe(finalize(() => this.enviandoAnexo.set(false)))
+      .subscribe({
+        next: (salvo) => {
+          this.anexosChamado.update((lista) => [...lista, salvo]);
+          this.toast.sucesso(`Anexo "${salvo.nome_original}" enviado com sucesso.`);
+        },
+        error: (err) => {
+          const msg = extrairMensagensErro(err)[0] ?? 'Arquivo rejeitado pela validação de segurança.';
+          this.toast.erro(msg);
+        },
+      });
+  }
+
+  // ==================== Chat com o Solicitante (HU18) ====================
+
+  protected enviarMensagemPeloChat(evento: { conteudo: string; interna: boolean }): void {
+    const id = this.idChamado();
+    if (!id || this.chamadoEncerrado()) return;
+
+    this.enviandoChat.set(true);
+    this.chamadoService
+      .registrarContato(id, {
+        canal: 'PORTAL',
+        direcao: 'ENVIADO',
+        conteudo: evento.conteudo,
+        interna: evento.interna,
+      })
+      .pipe(finalize(() => this.enviandoChat.set(false)))
+      .subscribe({
+        next: (dados) => {
+          this.chamado.set(dados);
+          this.toast.sucesso(
+            evento.interna
+              ? 'Nota interna salva (visível apenas para a TI).'
+              : 'Mensagem enviada ao solicitante via Portal Web.',
+          );
+        },
+        error: (err) => {
+          const msg = extrairMensagensErro(err)[0] ?? 'Erro ao enviar mensagem.';
+          this.toast.erro(msg);
+        },
+      });
+  }
+
+  protected recarregarChatSilencioso(): void {
+    const id = this.idChamado();
+    if (!id) return;
+    this.chamadoService.buscarPorId(id).subscribe({
+      next: (dados) => {
+        this.chamado.set(dados);
+      },
+    });
   }
 }

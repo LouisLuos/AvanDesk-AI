@@ -4,5 +4,6 @@ public enum CanalOrigem {
     LIGACAO,
     PRESENCIAL,
     WHATSAPP,
-    EMAIL
+    EMAIL,
+    PORTAL
 }
