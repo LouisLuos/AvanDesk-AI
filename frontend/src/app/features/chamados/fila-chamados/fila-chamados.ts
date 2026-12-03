@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, finalize } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
+import { AuthService } from '../../../core/services/auth.service';
 import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
 import { UnidadeService } from '../../../core/services/unidade.service';
@@ -80,9 +82,20 @@ const ESTILO_SLA: Record<SituacaoSla, { texto: string; barra: string }> = {
  * mudar um filtro recarrega a página 1 mantendo os demais; trocar de página mantém os filtros.
  */
 export class FilaChamados implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly chamadoService = inject(ChamadoService);
   private readonly unidadeService = inject(UnidadeService);
   private readonly slaService = inject(SlaService);
+
+  protected readonly ehGestorUnidade = computed(
+    () => this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
+  protected readonly unidadesGestor = computed(
+    () => this.authService.usuario()?.unidades ?? [],
+  );
+  protected readonly unidadeFixaGestor = computed(() =>
+    this.ehGestorUnidade() && this.unidadesGestor().length > 0 ? this.unidadesGestor()[0] : null,
+  );
   private requisicao?: Subscription;
   /** A busca do cabeçalho só recarrega depois do primeiro carregamento (ngOnInit). */
   private iniciado = false;
@@ -193,7 +206,7 @@ export class FilaChamados implements OnInit {
   protected readonly temFiltroAtivo = computed(
     () =>
       !!this.codigoBuscado() ||
-      !!this.filtroUnidade() ||
+      (!this.unidadeFixaGestor() && !!this.filtroUnidade()) ||
       !!this.filtroStatus() ||
       !!this.filtroPrioridade() ||
       !!this.filtroCanal() ||
@@ -204,6 +217,10 @@ export class FilaChamados implements OnInit {
 
   ngOnInit(): void {
     this.iniciado = true;
+    const fixa = this.unidadeFixaGestor();
+    if (fixa) {
+      this.filtroUnidade.set(fixa.id);
+    }
     this.carregarUnidades();
     this.carregar();
   }
@@ -267,7 +284,7 @@ export class FilaChamados implements OnInit {
   protected limparFiltros(): void {
     this.busca.set('');
     this.codigoBuscado.set('');
-    this.filtroUnidade.set('');
+    this.filtroUnidade.set(this.unidadeFixaGestor()?.id ?? '');
     this.filtroStatus.set('');
     this.filtroPrioridade.set('');
     this.filtroCanal.set('');
@@ -301,6 +318,14 @@ export class FilaChamados implements OnInit {
   }
 
   private carregarUnidades(): void {
+    if (this.ehGestorUnidade() && this.unidadesGestor().length > 0) {
+      this.unidadesOpcoes.set(
+        [...this.unidadesGestor()]
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+          .map((u) => ({ valor: u.id, rotulo: u.nome })),
+      );
+      return;
+    }
     this.unidadeService.listar().subscribe({
       next: (unidades) =>
         this.unidadesOpcoes.set(

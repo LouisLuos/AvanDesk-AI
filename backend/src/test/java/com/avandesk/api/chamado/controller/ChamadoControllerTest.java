@@ -599,6 +599,43 @@ class ChamadoControllerTest {
         verify(filaChamadosService).totaisPorUnidade(30);
     }
 
+    @Test
+    @WithMockUser(roles = "GESTOR_UNIDADE")
+    void devePermitirLeituraNaFilaEBloquearMutacoesParaGestorDeUnidade() throws Exception {
+        UUID chamadoId = UUID.randomUUID();
+        when(filaChamadosService.listar(any(), eq(false), eq(0), eq(20))).thenReturn(paginaVazia());
+
+        mockMvc.perform(get("/api/v1/chamados"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/chamados")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/chamados/{id}/responsavel", chamadoId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"responsavel_id\":\"%s\"}".formatted(UUID.randomUUID())))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/chamados/{id}/status", chamadoId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"EM_TRIAGEM\"}"))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/chamados/{id}/prioridade", chamadoId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"severidade\":3,\"urgencia\":3,\"impacto_operacional\":3}"))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/chamados/{id}/contatos", chamadoId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"canal\":\"PORTAL\",\"conteudo\":\"teste\"}"))
+            .andExpect(status().isForbidden());
+
+        verifyNoInteractions(chamadoService);
+    }
+
     private static FilaChamadosResponse paginaVazia() {
         return new FilaChamadosResponse(List.of(), 0, 20, 0, 0, new EnumMap<>(StatusChamado.class), 0L);
     }

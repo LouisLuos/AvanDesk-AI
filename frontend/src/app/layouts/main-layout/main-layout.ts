@@ -39,6 +39,17 @@ export class MainLayout {
     };
   });
 
+  /** Contexto da unidade fixado no topo para Gestor de Unidade (HU20). */
+  protected readonly rotuloUnidadeGestor = computed(() => {
+    const autenticado = this.authService.usuario();
+    if (!autenticado || autenticado.perfil !== PERFIL_GESTOR_UNIDADE) {
+      return null;
+    }
+    const unidades = autenticado.unidades ?? [];
+    if (unidades.length === 0) return null;
+    return unidades[0].nome;
+  });
+
   /** Exibe apenas os itens de navegação autorizados para o perfil logado. */
   protected readonly menu = computed(() => {
     const perfil = this.authService.usuario()?.perfil;

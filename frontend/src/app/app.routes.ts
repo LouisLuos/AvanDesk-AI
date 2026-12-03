@@ -4,6 +4,7 @@ import {
   PERFIS_ADMINISTRACAO,
   PERFIS_AREA_INTERNA,
   PERFIS_EQUIPE,
+  PERFIS_OPERACAO_TECNICA,
   PERFIS_PAINEL_ADMIN,
 } from './core/config/perfis';
 import { authGuard } from './core/guards/auth.guard';
@@ -82,7 +83,7 @@ export const routes: Routes = [
       },
       {
         path: 'chamados/novo',
-        canActivate: [perfilGuard(PERFIS_EQUIPE)],
+        canActivate: [perfilGuard(PERFIS_OPERACAO_TECNICA)],
         title: 'Registrar chamado | Nexo',
         loadComponent: () =>
           import('./features/chamados/novo-chamado/novo-chamado').then((m) => m.NovoChamado),

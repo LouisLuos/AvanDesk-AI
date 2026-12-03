@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -59,5 +60,20 @@ public class Usuario {
 
     public boolean podeEntrar() {
         return ativo && statusConta == StatusConta.ATIVA;
+    }
+
+    public boolean ehGestorUnidade() {
+        return perfil == PerfilUsuario.GESTOR_UNIDADE;
+    }
+
+    public Set<UUID> idsUnidadesGerenciadas() {
+        if (unidade == null || unidade.getId() == null) {
+            return Set.of();
+        }
+        return Set.of(unidade.getId());
+    }
+
+    public boolean gerenciaUnidade(UUID unidadeId) {
+        return unidadeId != null && unidade != null && unidadeId.equals(unidade.getId());
     }
 }
