@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ToastService } from '../../../core/services/toast.service';
 import { Analista } from '../../../shared/models/analista.model';
 import { TotalChamadosPorResponsavel } from '../../../shared/models/chamado.model';
+import { GestorUnidade } from '../../../shared/models/gestor-unidade.model';
+import { Unidade } from '../../../shared/models/unidade.model';
 import { Analistas } from './analistas';
 
 describe('Analistas (HU10)', () => {
@@ -15,6 +17,12 @@ describe('Analistas (HU10)', () => {
     { id: 'a-pedro', nome: 'Pedro Alves', email: 'pedro.alves@lumen.local', ativo: false, criado_em: '2026-10-01T12:00:00Z' },
     { id: 'a-carlos', nome: 'Carlos Lima', email: 'carlos.lima@lumen.local', ativo: true, criado_em: '2026-10-01T12:00:00Z' },
     { id: 'a-ana', nome: 'Ana Souza', email: 'ana.souza@lumen.local', ativo: true, criado_em: '2026-10-01T12:00:00Z' },
+  ];
+
+  const GESTORES: GestorUnidade[] = [];
+
+  const UNIDADES: Unidade[] = [
+    { id: 'u-centro', nome: 'Unidade Centro', identificacao: 'UC-01', localizacao: 'Recife - PE', atendimento_24h: true, ativo: true },
   ];
 
   const TOTAIS: TotalChamadosPorResponsavel[] = [
@@ -37,7 +45,12 @@ describe('Analistas (HU10)', () => {
     fixture.detectChanges();
   }
 
-  function responderCarga(analistas: Analista[] = ANALISTAS, totais: TotalChamadosPorResponsavel[] | 'erro' = TOTAIS): void {
+  function responderCarga(
+    analistas: Analista[] = ANALISTAS,
+    totais: TotalChamadosPorResponsavel[] | 'erro' = TOTAIS,
+    gestores: GestorUnidade[] = GESTORES,
+    unidades: Unidade[] = UNIDADES,
+  ): void {
     const reqTotais = http.expectOne('/api/v1/chamados/totais-por-responsavel');
     if (totais === 'erro') {
       reqTotais.flush(null, { status: 500, statusText: 'Erro' });
@@ -45,12 +58,18 @@ describe('Analistas (HU10)', () => {
       reqTotais.flush(envelope(totais));
     }
     http.expectOne('/api/v1/analistas').flush(envelope(analistas));
+    http.expectOne('/api/v1/gestores-unidade').flush(envelope(gestores));
+    http.expectOne('/api/v1/unidades?ativo=true').flush(envelope(unidades));
     fixture.detectChanges();
   }
 
-  function iniciar(analistas?: Analista[], totais?: TotalChamadosPorResponsavel[] | 'erro'): void {
+  function iniciar(
+    analistas?: Analista[],
+    totais?: TotalChamadosPorResponsavel[] | 'erro',
+    gestores?: GestorUnidade[],
+  ): void {
     configurar();
-    responderCarga(analistas, totais);
+    responderCarga(analistas, totais, gestores);
   }
 
   const linhas = () => Array.from(elemento.querySelectorAll<HTMLTableRowElement>('tbody tr'));
@@ -88,19 +107,19 @@ describe('Analistas (HU10)', () => {
     expect(nomes()).toEqual(['Ana Souza', 'Carlos Lima', 'Pedro Alves']);
   });
 
-  it('mostra iniciais, e-mail, chamados ativos e status em cada linha', () => {
+  it('mostra iniciais, e-mail, perfil, chamados ativos e status em cada linha', () => {
     iniciar();
 
-    expect(celulas(linhaDe('Ana Souza'))).toEqual(['AS Ana Souza', 'ana.souza@lumen.local', '6', 'Ativo', '']);
-    expect(celulas(linhaDe('Pedro Alves')).slice(2, 4)).toEqual(['0', 'Inativo']);
+    expect(celulas(linhaDe('Ana Souza'))).toEqual(['AS Ana Souza', 'ana.souza@lumen.local', 'Analista de suporte', '6', 'Ativo', '']);
+    expect(celulas(linhaDe('Pedro Alves')).slice(3, 5)).toEqual(['0', 'Inativo']);
     expect(linhaDe('Ana Souza').querySelector('button')?.getAttribute('aria-label')).toBe('Editar Ana Souza');
-    expect(texto('#rodape-analistas')).toBe('Mostrando 3 de 3 analistas');
+    expect(texto('#rodape-analistas')).toBe('Mostrando 3 de 3 membros');
   });
 
   it('mantém a lista e mostra "—" nos chamados quando a contagem falha', () => {
     iniciar(ANALISTAS, 'erro');
 
-    expect(linhas().map((linha) => celulas(linha)[2])).toEqual(['—', '—', '—']);
+    expect(linhas().map((linha) => celulas(linha)[3])).toEqual(['—', '—', '—']);
   });
 
   it('filtra pela busca e pelo status, atualizando o rodapé', () => {
@@ -108,7 +127,7 @@ describe('Analistas (HU10)', () => {
 
     digitar('#busca-analista', 'carlos.lima');
     expect(nomes()).toEqual(['Carlos Lima']);
-    expect(texto('#rodape-analistas')).toBe('Mostrando 1 de 3 analistas');
+    expect(texto('#rodape-analistas')).toBe('Mostrando 1 de 3 membros');
 
     digitar('#busca-analista', '');
     clicar('#filtro-situacao-btn');
@@ -123,9 +142,11 @@ describe('Analistas (HU10)', () => {
     configurar();
     http.expectOne('/api/v1/chamados/totais-por-responsavel').flush(envelope(TOTAIS));
     http.expectOne('/api/v1/analistas').flush(null, { status: 500, statusText: 'Erro' });
+    http.match('/api/v1/gestores-unidade').forEach((r) => !r.cancelled && r.flush(envelope(GESTORES)));
+    http.match('/api/v1/unidades?ativo=true').forEach((r) => !r.cancelled && r.flush(envelope(UNIDADES)));
     fixture.detectChanges();
 
-    expect(texto('[role="alert"]')).toContain('Não foi possível carregar os analistas');
+    expect(texto('[role="alert"]')).toContain('Não foi possível carregar os');
 
     clicar('#btn-recarregar');
     responderCarga();
@@ -238,7 +259,7 @@ describe('Analistas (HU10)', () => {
     fixture.detectChanges();
 
     expect(dialogos()).toHaveLength(0);
-    expect(celulas(linhaDe('Ana Souza'))[3]).toBe('Inativo');
+    expect(celulas(linhaDe('Ana Souza'))[4]).toBe('Inativo');
     expect(toasts()).toContain('Acesso de Ana Souza desativado.');
   });
 
@@ -264,7 +285,46 @@ describe('Analistas (HU10)', () => {
     fixture.detectChanges();
 
     expect(dialogos()).toHaveLength(0);
-    expect(celulas(linhaDe('Pedro Alves'))[3]).toBe('Ativo');
+    expect(celulas(linhaDe('Pedro Alves'))[4]).toBe('Ativo');
     expect(toasts()).toContain('Acesso de Pedro Alves reativado.');
+  });
+
+  it('cadastra gestor de unidade com seleção de unidade e exibe na listagem unificada', () => {
+    iniciar();
+    clicar('#btn-novo-analista');
+    clicar('#btn-perfil-gestor');
+
+    digitar('#analista-nome', 'Marcos Gestor');
+    digitar('#analista-email', 'marcos.gestor@lumen.local');
+    const select = elemento.querySelector('#analista-unidade') as HTMLSelectElement;
+    select.value = 'u-centro';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    enviarFormulario();
+
+    const req = http.expectOne('/api/v1/gestores-unidade');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      nome: 'Marcos Gestor',
+      email: 'marcos.gestor@lumen.local',
+      unidade_id: 'u-centro',
+    });
+    req.flush(
+      envelope({
+        gestor: {
+          id: 'g-marcos',
+          nome: 'Marcos Gestor',
+          email: 'marcos.gestor@lumen.local',
+          ativo: true,
+          unidade: { id: 'u-centro', nome: 'Unidade Centro' },
+          criado_em: '2026-11-03T12:00:00Z',
+        },
+        senha_temporaria: 'Gestor#2026',
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(texto('#senha-temporaria')).toBe('Gestor#2026');
+    expect(celulas(linhaDe('Marcos Gestor'))[2]).toBe('Gestor · Unidade Centro');
   });
 });

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { catchError, finalize, of } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
+import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { UnidadeService } from '../../../core/services/unidade.service';
@@ -20,9 +22,17 @@ type PeriodoDias = '7' | '30' | '90' | 'custom';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PainelAdministracao implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly dashboardService = inject(DashboardService);
   private readonly unidadeService = inject(UnidadeService);
   private readonly toast = inject(ToastService);
+
+  protected readonly ehGestorUnidade = computed(
+    () => this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
+  protected readonly nomeUnidadeGestor = computed(
+    () => this.metricas()?.chamados_por_unidade?.[0]?.unidade_nome ?? null,
+  );
 
   protected readonly opcoesPeriodo: OpcaoDropdown[] = [
     { valor: '7', rotulo: 'Últimos 7 dias' },
@@ -139,10 +149,12 @@ export class PainelAdministracao implements OnInit {
   });
 
   ngOnInit(): void {
-    this.unidadeService
-      .listarAtivas()
-      .pipe(catchError(() => of([])))
-      .subscribe((lista) => this.unidades.set(lista));
+    if (!this.ehGestorUnidade()) {
+      this.unidadeService
+        .listarAtivas()
+        .pipe(catchError(() => of([])))
+        .subscribe((lista) => this.unidades.set(lista));
+    }
 
     this.carregar();
   }

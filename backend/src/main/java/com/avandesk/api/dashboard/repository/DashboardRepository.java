@@ -2,6 +2,7 @@ package com.avandesk.api.dashboard.repository;
 
 import com.avandesk.api.chamado.entity.OrigemDado;
 import com.avandesk.api.chamado.entity.TipoEvento;
+import com.avandesk.api.dashboard.dto.AgrupamentoVolumeBarras;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ChamadosPorResponsavelDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ChamadosPorUnidadeDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ProblemaRecorrenteDto;
@@ -747,6 +748,277 @@ public class DashboardRepository {
         )).list();
     }
 
+    /**
+     * HU23 (T23.2): Consulta agregada para os 5 KPIs do resumo executivo.
+     */
+    public ResumoPainelHu23Row buscarResumoPainelHu23(
+        Instant inicio,
+        Instant fim,
+        UUID unidadeId,
+        UUID categoriaId,
+        OrigemDado origemDado
+    ) {
+        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        String filtroCategoria = categoriaId != null ? " AND c.categoria_id = :categoriaId " : "";
+
+        String sql = """
+            WITH chamados_filtrados AS (
+                SELECT
+                    c.id,
+                    c.status,
+                    COALESCE(c.prioridade_final, c.prioridade_sugerida) AS prioridade_efetiva,
+                    c.aberto_em,
+                    c.primeira_resposta_em,
+                    c.resolvido_em
+                FROM chamados c
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s
+                  %s
+            ),
+            pausas_solicitante AS (
+                SELECT
+                    ev.chamado_id,
+                    SUM(
+                        GREATEST(
+                            EXTRACT(EPOCH FROM (COALESCE(ev.proximo_evento_em, ev.resolvido_em, NOW()) - ev.ocorrido_em)),
+                            0.0
+                        )
+                    ) AS segundos_pausados
+                FROM (
+                    SELECT
+                        e.chamado_id,
+                        e.tipo,
+                        e.dados->>'motivo_espera' AS motivo_espera,
+                        e.ocorrido_em,
+                        cf.resolvido_em,
+                        LEAD(e.ocorrido_em) OVER (PARTITION BY e.chamado_id ORDER BY e.ocorrido_em ASC) AS proximo_evento_em
+                    FROM eventos_historico e
+                    JOIN chamados_filtrados cf ON cf.id = e.chamado_id
+                    WHERE e.origem_dado = :origemDado
+                      AND e.tipo IN (:tiposMudancaStatus)
+                ) ev
+                WHERE ev.tipo = 'CHAMADO_AGUARDANDO'
+                  AND ev.motivo_espera = 'SOLICITANTE'
+                GROUP BY ev.chamado_id
+            ),
+            metricas AS (
+                SELECT
+                    cf.status,
+                    cf.prioridade_efetiva,
+                    cf.aberto_em,
+                    cf.primeira_resposta_em,
+                    cf.resolvido_em,
+                    CASE cf.prioridade_efetiva
+                        WHEN 'ALTA'  THEN 7200.0
+                        WHEN 'MEDIA' THEN 28800.0
+                        WHEN 'BAIXA' THEN 86400.0
+                        ELSE NULL
+                    END AS meta_sla_segundos,
+                    COALESCE(p.segundos_pausados, 0.0) AS segundos_pausados
+                FROM chamados_filtrados cf
+                LEFT JOIN pausas_solicitante p ON p.chamado_id = cf.id
+            )
+            SELECT
+                COUNT(*) FILTER (
+                    WHERE status IN ('ABERTO', 'EM_TRIAGEM', 'EM_ATENDIMENTO', 'AGUARDANDO', 'REABERTO')
+                ) AS total_em_aberto,
+                COUNT(*) FILTER (
+                    WHERE status IN ('ABERTO', 'EM_TRIAGEM', 'EM_ATENDIMENTO', 'AGUARDANDO', 'REABERTO')
+                      AND meta_sla_segundos IS NOT NULL
+                      AND GREATEST(EXTRACT(EPOCH FROM (NOW() - aberto_em)) - segundos_pausados, 0.0) > meta_sla_segundos
+                ) AS total_estourados,
+                COUNT(*) FILTER (
+                    WHERE resolvido_em IS NOT NULL AND meta_sla_segundos IS NOT NULL
+                ) AS total_resolvidos_avaliados,
+                COUNT(*) FILTER (
+                    WHERE resolvido_em IS NOT NULL AND meta_sla_segundos IS NOT NULL
+                      AND GREATEST(EXTRACT(EPOCH FROM (resolvido_em - aberto_em)) - segundos_pausados, 0.0) <= meta_sla_segundos
+                ) AS resolvidos_dentro_prazo,
+                COALESCE(
+                    AVG(EXTRACT(EPOCH FROM (primeira_resposta_em - aberto_em)))
+                        FILTER (WHERE primeira_resposta_em IS NOT NULL AND primeira_resposta_em >= aberto_em),
+                    0.0
+                ) AS tpr_medio_segundos,
+                COALESCE(
+                    AVG(GREATEST(EXTRACT(EPOCH FROM (resolvido_em - aberto_em)) - segundos_pausados, 0.0))
+                        FILTER (WHERE resolvido_em IS NOT NULL),
+                    0.0
+                ) AS tr_medio_segundos
+            FROM metricas
+            """.formatted(filtroUnidade, filtroCategoria);
+
+        var spec = jdbcClient.sql(sql)
+            .param("inicio", Timestamp.from(inicio))
+            .param("fim", Timestamp.from(fim))
+            .param("origemDado", origemDado.name())
+            .param("tiposMudancaStatus", TIPOS_MUDANCA_STATUS);
+
+        if (unidadeId != null) {
+            spec = spec.param("unidadeId", unidadeId);
+        }
+        if (categoriaId != null) {
+            spec = spec.param("categoriaId", categoriaId);
+        }
+
+        return spec.query((rs, rowNum) -> new ResumoPainelHu23Row(
+            rs.getLong("total_em_aberto"),
+            rs.getLong("total_estourados"),
+            rs.getLong("total_resolvidos_avaliados"),
+            rs.getLong("resolvidos_dentro_prazo"),
+            rs.getDouble("tpr_medio_segundos"),
+            rs.getDouble("tr_medio_segundos")
+        )).single();
+    }
+
+    /**
+     * HU23 (T23.2): Volume e incidência agrupados por período (fuso operacional America/Recife), unidade ou categoria.
+     */
+    public List<VolumeBarraRow> buscarVolumeBarrasHu23(
+        Instant inicio,
+        Instant fim,
+        UUID unidadeId,
+        UUID categoriaId,
+        AgrupamentoVolumeBarras agrupamento,
+        OrigemDado origemDado
+    ) {
+        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        String filtroCategoria = categoriaId != null ? " AND c.categoria_id = :categoriaId " : "";
+
+        String sql = switch (agrupamento) {
+            case DIARIO -> """
+                SELECT
+                    TO_CHAR(date_trunc('day', c.aberto_em AT TIME ZONE 'America/Recife'), 'YYYY-MM-DD') AS chave,
+                    TO_CHAR(date_trunc('day', c.aberto_em AT TIME ZONE 'America/Recife'), 'DD/MM') AS rotulo,
+                    COUNT(*) AS volume
+                FROM chamados c
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s %s
+                GROUP BY 1, 2
+                ORDER BY 1 ASC
+                """.formatted(filtroUnidade, filtroCategoria);
+            case SEMANAL -> """
+                SELECT
+                    TO_CHAR(date_trunc('week', c.aberto_em AT TIME ZONE 'America/Recife'), 'YYYY-MM-DD') AS chave,
+                    'Sem ' || TO_CHAR(date_trunc('week', c.aberto_em AT TIME ZONE 'America/Recife'), 'DD/MM') AS rotulo,
+                    COUNT(*) AS volume
+                FROM chamados c
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s %s
+                GROUP BY 1, 2
+                ORDER BY 1 ASC
+                """.formatted(filtroUnidade, filtroCategoria);
+            case MENSAL -> """
+                SELECT
+                    TO_CHAR(date_trunc('month', c.aberto_em AT TIME ZONE 'America/Recife'), 'YYYY-MM') AS chave,
+                    TO_CHAR(date_trunc('month', c.aberto_em AT TIME ZONE 'America/Recife'), 'MM/YYYY') AS rotulo,
+                    COUNT(*) AS volume
+                FROM chamados c
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s %s
+                GROUP BY 1, 2
+                ORDER BY 1 ASC
+                """.formatted(filtroUnidade, filtroCategoria);
+            case UNIDADE -> """
+                SELECT
+                    u.id::text AS chave,
+                    u.nome AS rotulo,
+                    COUNT(c.id) AS volume
+                FROM chamados c
+                JOIN unidades u ON u.id = c.unidade_id
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s %s
+                GROUP BY u.id, u.nome
+                ORDER BY volume DESC, rotulo ASC
+                """.formatted(filtroUnidade, filtroCategoria);
+            case CATEGORIA -> """
+                SELECT
+                    COALESCE(cat.id::text, 'SEM_CATEGORIA') AS chave,
+                    COALESCE(cat.nome, 'Sem Categoria') AS rotulo,
+                    COUNT(c.id) AS volume
+                FROM chamados c
+                LEFT JOIN categorias cat ON cat.id = c.categoria_id
+                WHERE c.origem_dado = :origemDado
+                  AND c.aberto_em >= :inicio
+                  AND c.aberto_em <= :fim
+                  %s %s
+                GROUP BY cat.id, cat.nome
+                ORDER BY volume DESC, rotulo ASC
+                """.formatted(filtroUnidade, filtroCategoria);
+        };
+
+        var spec = jdbcClient.sql(sql)
+            .param("inicio", Timestamp.from(inicio))
+            .param("fim", Timestamp.from(fim))
+            .param("origemDado", origemDado.name());
+
+        if (unidadeId != null) {
+            spec = spec.param("unidadeId", unidadeId);
+        }
+        if (categoriaId != null) {
+            spec = spec.param("categoriaId", categoriaId);
+        }
+
+        return spec.query((rs, rowNum) -> new VolumeBarraRow(
+            rs.getString("chave"),
+            rs.getString("rotulo"),
+            rs.getLong("volume")
+        )).list();
+    }
+
+    /**
+     * HU23 (T23.2): Distribuição absoluta das prioridades ativas (exclui CANCELADO e MESCLADO).
+     */
+    public List<DistribuicaoPrioridadeRow> buscarDistribuicaoPrioridadesHu23(
+        Instant inicio,
+        Instant fim,
+        UUID unidadeId,
+        UUID categoriaId,
+        OrigemDado origemDado
+    ) {
+        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        String filtroCategoria = categoriaId != null ? " AND c.categoria_id = :categoriaId " : "";
+
+        String sql = """
+            SELECT
+                COALESCE(c.prioridade_final, c.prioridade_sugerida, 'SEM_PRIORIDADE') AS prioridade,
+                COUNT(*) AS quantidade
+            FROM chamados c
+            WHERE c.origem_dado = :origemDado
+              AND c.aberto_em >= :inicio
+              AND c.aberto_em <= :fim
+              AND c.status NOT IN ('CANCELADO', 'MESCLADO')
+              %s %s
+            GROUP BY 1
+            """.formatted(filtroUnidade, filtroCategoria);
+
+        var spec = jdbcClient.sql(sql)
+            .param("inicio", Timestamp.from(inicio))
+            .param("fim", Timestamp.from(fim))
+            .param("origemDado", origemDado.name());
+
+        if (unidadeId != null) {
+            spec = spec.param("unidadeId", unidadeId);
+        }
+        if (categoriaId != null) {
+            spec = spec.param("categoriaId", categoriaId);
+        }
+
+        return spec.query((rs, rowNum) -> new DistribuicaoPrioridadeRow(
+            rs.getString("prioridade"),
+            rs.getLong("quantidade")
+        )).list();
+    }
+
     private static double arredondar(double valor) {
         return Math.round(valor * 100.0) / 100.0;
     }
@@ -773,5 +1045,25 @@ public class DashboardRepository {
         double m11MedioSegundos,
         double m08PercentualDivergencia,
         long m12IncidentesPrivacidade
+    ) {}
+
+    public record ResumoPainelHu23Row(
+        long totalEmAberto,
+        long totalEstourados,
+        long totalResolvidosAvaliados,
+        long resolvidosDentroPrazo,
+        double tprMedioSegundos,
+        double trMedioSegundos
+    ) {}
+
+    public record VolumeBarraRow(
+        String chave,
+        String rotulo,
+        long volume
+    ) {}
+
+    public record DistribuicaoPrioridadeRow(
+        String prioridade,
+        long quantidade
     ) {}
 }
