@@ -34,6 +34,14 @@ public interface ChamadoRepository extends JpaRepository<Chamado, UUID>, JpaSpec
     })
     Optional<Chamado> findDetalheById(UUID id);
 
+    @EntityGraph(attributePaths = {
+        "unidade", "solicitante", "solicitante.usuario", "categoria", "sistemaEquipamento", "responsavel", "chamadoPrincipal", "criadoPor"
+    })
+    Optional<Chamado> findDetalheByIdAndSolicitanteId(UUID id, UUID solicitanteId);
+
+    @EntityGraph(attributePaths = {"unidade", "categoria", "responsavel"})
+    Page<Chamado> findBySolicitanteIdOrderByAbertoEmDesc(UUID solicitanteId, Pageable paginacao);
+
     @Query("""
         SELECT new com.avandesk.api.chamado.dto.ChamadoReferenciaResponse(c.id, c.codigo)
         FROM Chamado c

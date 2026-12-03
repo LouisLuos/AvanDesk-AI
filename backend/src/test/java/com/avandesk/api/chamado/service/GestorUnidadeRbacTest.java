@@ -5,8 +5,11 @@ import com.avandesk.api.catalogo.service.SistemaEquipamentoService;
 import com.avandesk.api.chamado.dto.FiltroChamados;
 import com.avandesk.api.chamado.dto.PrioridadeRequest;
 import com.avandesk.api.chamado.entity.Anexo;
+import com.avandesk.api.chamado.entity.CanalOrigem;
 import com.avandesk.api.chamado.entity.Chamado;
+import com.avandesk.api.chamado.entity.OrigemDado;
 import com.avandesk.api.chamado.entity.Prioridade;
+import com.avandesk.api.chamado.entity.Solicitante;
 import com.avandesk.api.chamado.entity.StatusChamado;
 import com.avandesk.api.chamado.entity.TipoEvento;
 import com.avandesk.api.chamado.port.AnexoStoragePort;
@@ -26,12 +29,16 @@ import com.avandesk.api.usuario.entity.PerfilUsuario;
 import com.avandesk.api.usuario.entity.Usuario;
 import com.avandesk.api.usuario.service.UsuarioLogadoService;
 import com.avandesk.api.usuario.service.UsuarioService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
 import java.util.List;
@@ -115,8 +122,20 @@ class GestorUnidadeRbacTest {
         analistaDois = criarAnalista("Analista Dois", "analista2@lumen.local");
     }
 
+    @AfterEach
+    void limparContexto() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void gestorDaUnidadeANaoDeveFiltrarFilaDaUnidadeB() {
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                gestorUnidadeA.getEmail(),
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_GESTOR_UNIDADE"))
+            )
+        );
         when(usuarioLogadoService.obterUsuarioLogado()).thenReturn(gestorUnidadeA);
         FiltroChamados filtroUnidadeB = new FiltroChamados(
             null, unidadeB.getId(), null, null, null, false, false, null);
@@ -172,8 +191,8 @@ class GestorUnidadeRbacTest {
         when(usuarioService.obterAnalistaAtivo(analistaDois.getId())).thenReturn(analistaDois);
         when(registroContatoRepository.findByChamadoIdOrderByOcorridoEmAsc(chamadoA.getId())).thenReturn(List.of());
         when(escalonamentoRepository.findByChamadoIdOrderByEnviadoEmAsc(chamadoA.getId())).thenReturn(List.of());
-        when(eventoHistoricoService.listarPorChamado(chamadoA.getId())).thenReturn(List.of());
-        when(chamadoRepository.findByChamadoPrincipalIdOrderByAbertoEmAsc(chamadoA.getId())).thenReturn(List.of());
+        when(eventoHistoricoService.listarDoChamado(chamadoA.getId())).thenReturn(List.of());
+        when(chamadoRepository.listarMesclados(chamadoA.getId())).thenReturn(List.of());
 
         chamadoService.atribuirResponsavel(
             chamadoA.getId(),
@@ -192,7 +211,7 @@ class GestorUnidadeRbacTest {
         when(chamadoRepository.findDetalheById(chamadoA.getId())).thenReturn(Optional.of(chamadoA));
         when(usuarioLogadoService.obterUsuarioLogado()).thenReturn(gestorUnidadeA);
 
-        PrioridadeRequest request = new PrioridadeRequest(3, 3, 3, Prioridade.ALTA, null);
+        PrioridadeRequest request = new PrioridadeRequest((short) 3, (short) 3, (short) 3, Prioridade.ALTA, null);
 
         assertThatThrownBy(() -> chamadoService.definirPrioridade(chamadoA.getId(), request))
             .isInstanceOf(AccessDeniedException.class)
@@ -247,10 +266,19 @@ class GestorUnidadeRbacTest {
     }
 
     private static Chamado criarChamado(Unidade unidade, Usuario responsavel) {
+        Solicitante sol = new Solicitante();
+        sol.setId(UUID.randomUUID());
+        sol.setNome("Solicitante Teste");
+        sol.setEmail("solicitante@lumen.local");
+
         Chamado c = new Chamado();
         c.setId(UUID.randomUUID());
         c.setCodigo("LUM-2026-000101");
         c.setUnidade(unidade);
+        c.setSolicitante(sol);
+        c.setCanalOrigem(CanalOrigem.LIGACAO);
+        c.setDescricao("Chamado de teste para RBAC de gestor.");
+        c.setOrigemDado(OrigemDado.TESTE);
         c.setResponsavel(responsavel);
         c.setStatus(StatusChamado.EM_ATENDIMENTO);
         c.setAbertoEm(Instant.now());

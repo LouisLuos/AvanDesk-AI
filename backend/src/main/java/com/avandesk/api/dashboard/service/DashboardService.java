@@ -15,7 +15,7 @@ import com.avandesk.api.dashboard.repository.DashboardRepository;
 import com.avandesk.api.dashboard.repository.DashboardRepository.ResumoIndicadoresRow;
 import com.avandesk.api.usuario.entity.Usuario;
 import com.avandesk.api.usuario.service.UsuarioLogadoService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class DashboardService {
 
     public static final double META_INICIAL_RASTREABILIDADE_M01 = 90.0;
@@ -41,6 +40,21 @@ public class DashboardService {
     private final DashboardRepository dashboardRepository;
     private final NexoProperties nexoProperties;
     private final UsuarioLogadoService usuarioLogadoService;
+
+    @Autowired
+    public DashboardService(
+        DashboardRepository dashboardRepository,
+        NexoProperties nexoProperties,
+        UsuarioLogadoService usuarioLogadoService
+    ) {
+        this.dashboardRepository = dashboardRepository;
+        this.nexoProperties = nexoProperties;
+        this.usuarioLogadoService = usuarioLogadoService;
+    }
+
+    public DashboardService(DashboardRepository dashboardRepository, NexoProperties nexoProperties) {
+        this(dashboardRepository, nexoProperties, null);
+    }
 
     @Transactional(readOnly = true)
     public DashboardMetricasResponse consultarMetricas(Instant inicio, Instant fim, UUID unidadeId) {
@@ -127,6 +141,9 @@ public class DashboardService {
     }
 
     private Usuario obterUsuarioAutenticadoOpcional() {
+        if (usuarioLogadoService == null) {
+            return null;
+        }
         try {
             return usuarioLogadoService.obterUsuarioLogado();
         } catch (IllegalStateException ex) {

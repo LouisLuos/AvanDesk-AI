@@ -13,6 +13,9 @@ public interface RegistroContatoRepository extends JpaRepository<RegistroContato
     @EntityGraph(attributePaths = {"solicitante", "registradoPor", "chamadoOriginal"})
     List<RegistroContato> findByChamadoIdOrderByOcorridoEmAsc(UUID chamadoId);
 
+    @EntityGraph(attributePaths = {"solicitante", "registradoPor", "chamadoOriginal"})
+    List<RegistroContato> findByChamadoIdAndInternaFalseOrderByOcorridoEmAsc(UUID chamadoId);
+
     boolean existsByCanalAndIdentificadorExterno(CanalOrigem canal, String identificadorExterno);
 
     boolean existsByChamadoId(UUID chamadoId);

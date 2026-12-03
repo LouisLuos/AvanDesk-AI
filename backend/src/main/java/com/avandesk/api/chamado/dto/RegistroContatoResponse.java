@@ -20,8 +20,16 @@ public record RegistroContatoResponse(
     Instant ocorridoEm,
     SolicitanteResponse solicitante,
     String registradoPor,
-    ChamadoReferenciaResponse chamadoOriginal
+    ChamadoReferenciaResponse chamadoOriginal,
+    boolean interna
 ) {
+
+    public RegistroContatoResponse(
+        UUID id, CanalOrigem canal, DirecaoContato direcao, String conteudo, Instant ocorridoEm,
+        SolicitanteResponse solicitante, String registradoPor, ChamadoReferenciaResponse chamadoOriginal
+    ) {
+        this(id, canal, direcao, conteudo, ocorridoEm, solicitante, registradoPor, chamadoOriginal, false);
+    }
 
     public static RegistroContatoResponse de(RegistroContato contato) {
         return new RegistroContatoResponse(
@@ -32,7 +40,8 @@ public record RegistroContatoResponse(
             contato.getOcorridoEm(),
             SolicitanteResponse.de(contato.getSolicitante()),
             contato.getRegistradoPor() == null ? null : contato.getRegistradoPor().getNome(),
-            ChamadoReferenciaResponse.de(contato.getChamadoOriginal())
+            ChamadoReferenciaResponse.de(contato.getChamadoOriginal()),
+            contato.isInterna()
         );
     }
 }

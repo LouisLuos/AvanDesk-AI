@@ -105,7 +105,7 @@ public class UsuarioService {
     }
 
     /** E-mail em minúsculas (constraint ck_usuarios_email_minusculo) e de um domínio corporativo aceito. */
-    private String normalizarEmail(String email) {
+    public String normalizarEmail(String email) {
         String normalizado = email.trim().toLowerCase(Locale.ROOT);
         String dominio = normalizado.substring(normalizado.indexOf('@') + 1);
         boolean corporativo = usuarioProperties.dominiosEmail().stream()

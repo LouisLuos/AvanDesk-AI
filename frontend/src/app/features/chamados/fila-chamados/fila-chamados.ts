@@ -370,6 +370,7 @@ export class FilaChamados implements OnInit {
   }
 
   protected rotuloCanal(canal: CanalOrigem): string {
+    if (canal === 'PORTAL') return 'Portal Web';
     return CANAIS_ORIGEM.find((c) => c.valor === canal)?.rotulo ?? canal;
   }
 

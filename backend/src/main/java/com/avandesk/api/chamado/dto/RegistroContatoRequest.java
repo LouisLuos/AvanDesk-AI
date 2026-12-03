@@ -32,6 +32,14 @@ public record RegistroContatoRequest(
     @JsonProperty("identificador_externo")
     @JsonAlias({"identificadorExterno"})
     @Size(max = 255, message = "deve ter no máximo 255 caracteres")
-    String identificadorExterno
+    String identificadorExterno,
+
+    Boolean interna
 ) {
+    public RegistroContatoRequest(
+        CanalOrigem canal, DirecaoContato direcao, String conteudo,
+        Instant ocorridoEm, SolicitanteRequest solicitante, String identificadorExterno
+    ) {
+        this(canal, direcao, conteudo, ocorridoEm, solicitante, identificadorExterno, false);
+    }
 }

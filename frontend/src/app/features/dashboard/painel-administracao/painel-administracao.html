@@ -6,8 +6,8 @@
         {{ ehGestorUnidade() ? 'Painel da Unidade' : 'Painel da Administração' }}
       </h1>
       <p class="mt-1 text-xs text-[#6b7280]">
-        @if (unidadeFixaGestor(); as unidadeFixa) {
-          Indicadores operacionais e SLA de <strong class="font-semibold text-[#14161b]">{{ unidadeFixa.nome }}</strong>, sem dados clínicos.
+        @if (ehGestorUnidade()) {
+          Indicadores exclusivos da unidade{{ nomeUnidadeGestor() ? ': ' + nomeUnidadeGestor() : '' }}. Acesso somente leitura, sem dados clínicos.
         } @else {
           Acesso somente leitura. Indicadores agregados, sem dados clínicos.
         }
@@ -15,19 +15,11 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      @if (unidadeFixaGestor(); as unidadeFixa) {
-        <div
-          id="unidade-fixa-painel"
-          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2d5bff]/30 bg-[#e8edff] px-3 text-xs font-semibold text-[#1e3fcc]"
-        >
-          <span class="font-normal text-[#6b7280]">Unidade:</span>
-          <span>{{ unidadeFixa.nome }}</span>
-        </div>
-      } @else {
+      @if (!ehGestorUnidade()) {
         <app-custom-dropdown
           id="filtro-unidade"
           rotulo="Unidade"
-          [opcaoPadrao]="{ valor: '', rotulo: ehGestorUnidade() ? 'Minhas unidades' : 'Todas as unidades' }"
+          [opcaoPadrao]="{ valor: '', rotulo: 'Todas as unidades' }"
           [opcoes]="opcoesUnidades()"
           [valor]="unidadeSelecionada()"
           (valorChange)="alterarUnidade($event)"
@@ -265,6 +257,7 @@
 
     <!-- Linha 2: Chamados por unidade (2/3) + SLA por prioridade (1/3) -->
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      @if (!ehGestorUnidade()) {
       <section
         id="card-chamados-unidade"
         class="rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs lg:col-span-2"
@@ -341,10 +334,12 @@
           </div>
         }
       </section>
+      }
 
       <section
         id="card-sla-prioridade"
         class="flex flex-col justify-between rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs"
+        [class.lg:col-span-3]="ehGestorUnidade()"
         aria-labelledby="titulo-sla-prioridade"
       >
         <div>

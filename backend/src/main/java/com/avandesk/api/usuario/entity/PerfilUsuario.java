@@ -3,9 +3,9 @@ package com.avandesk.api.usuario.entity;
 public enum PerfilUsuario {
     ANALISTA_SUPORTE,
     LIDERANCA_TI,
+    GESTOR_UNIDADE,
     ADMIN,
-    SOLICITANTE,
-    GESTOR_UNIDADE;
+    SOLICITANTE;
 
     public static final String[] PERFIS_DA_EQUIPE = {
         ANALISTA_SUPORTE.name(),

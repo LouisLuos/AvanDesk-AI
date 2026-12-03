@@ -21,6 +21,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,8 +71,15 @@ public class FilaChamadosService {
         FiltroChamados filtro, boolean meus, int pagina, int tamanho, OrdenacaoFila ordenacao
     ) {
         validarPaginacao(pagina, tamanho);
-        FiltroChamados filtroComEscopo = aplicarEscopoGestor(filtro);
-        FiltroChamados filtroFinal = meus ? comResponsavelLogado(filtroComEscopo) : filtroComEscopo;
+        Usuario logadoParaMeus = meus ? usuarioLogadoService.obterUsuarioLogado() : null;
+        Usuario logadoParaEscopo = logadoParaMeus != null
+            ? logadoParaMeus
+            : (possuiRoleGestorUnidade() ? obterUsuarioAutenticadoOpcional() : null);
+
+        FiltroChamados filtroComEscopo = aplicarEscopoGestor(filtro, logadoParaEscopo);
+        FiltroChamados filtroFinal = meus
+            ? comResponsavelLogado(filtroComEscopo, logadoParaMeus.getId())
+            : filtroComEscopo;
         if (filtroFinal == null) {
             return paginaVazia(pagina, tamanho);
         }
@@ -106,8 +115,7 @@ public class FilaChamadosService {
     }
 
     /** Devolve null quando o filtro pede outro responsável junto com "meus": não há resultado possível. */
-    private FiltroChamados comResponsavelLogado(FiltroChamados filtro) {
-        UUID eu = usuarioLogadoService.obterUsuarioLogado().getId();
+    private static FiltroChamados comResponsavelLogado(FiltroChamados filtro, UUID eu) {
         if (filtro.responsavelId() != null && !filtro.responsavelId().equals(eu)) {
             return null;
         }
@@ -148,8 +156,7 @@ public class FilaChamadosService {
             .toList();
     }
 
-    private FiltroChamados aplicarEscopoGestor(FiltroChamados filtro) {
-        Usuario logado = obterUsuarioAutenticadoOpcional();
+    private static FiltroChamados aplicarEscopoGestor(FiltroChamados filtro, Usuario logado) {
         if (logado == null || !logado.ehGestorUnidade()) {
             return filtro;
         }
@@ -159,6 +166,15 @@ public class FilaChamadosService {
                 "Acesso negado: o gestor só pode consultar chamados da(s) sua(s) unidade(s).");
         }
         return filtro.comUnidadesPermitidas(permitidas);
+    }
+
+    private static boolean possuiRoleGestorUnidade() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_GESTOR_UNIDADE".equals(a.getAuthority()));
     }
 
     private Usuario obterUsuarioAutenticadoOpcional() {

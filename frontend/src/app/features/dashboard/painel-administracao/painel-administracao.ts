@@ -30,11 +30,8 @@ export class PainelAdministracao implements OnInit {
   protected readonly ehGestorUnidade = computed(
     () => this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE,
   );
-  protected readonly unidadesGestor = computed(
-    () => this.authService.usuario()?.unidades ?? [],
-  );
-  protected readonly unidadeFixaGestor = computed(() =>
-    this.ehGestorUnidade() && this.unidadesGestor().length === 1 ? this.unidadesGestor()[0] : null,
+  protected readonly nomeUnidadeGestor = computed(
+    () => this.metricas()?.chamados_por_unidade?.[0]?.unidade_nome ?? null,
   );
 
   protected readonly opcoesPeriodo: OpcaoDropdown[] = [
@@ -91,12 +88,9 @@ export class PainelAdministracao implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly erroCarregamento = signal(false);
 
-  protected readonly opcoesUnidades = computed<OpcaoDropdown[]>(() => {
-    if (this.ehGestorUnidade() && this.unidadesGestor().length > 0) {
-      return this.unidadesGestor().map((u) => ({ valor: u.id, rotulo: u.nome }));
-    }
-    return this.unidades().map((u) => ({ valor: u.id, rotulo: u.nome }));
-  });
+  protected readonly opcoesUnidades = computed<OpcaoDropdown[]>(() =>
+    this.unidades().map((u) => ({ valor: u.id, rotulo: u.nome })),
+  );
 
   protected readonly rotuloPeriodo = computed(() => {
     if (this.periodoSelecionado() === 'custom') {
@@ -155,11 +149,6 @@ export class PainelAdministracao implements OnInit {
   });
 
   ngOnInit(): void {
-    const fixa = this.unidadeFixaGestor();
-    if (fixa) {
-      this.unidadeSelecionada.set(fixa.id);
-    }
-
     if (!this.ehGestorUnidade()) {
       this.unidadeService
         .listarAtivas()

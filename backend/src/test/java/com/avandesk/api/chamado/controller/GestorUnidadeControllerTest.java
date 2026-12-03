@@ -5,6 +5,7 @@ import com.avandesk.api.chamado.service.ChamadoService;
 import com.avandesk.api.chamado.service.FilaChamadosService;
 import com.avandesk.api.core.config.SecurityConfig;
 import com.avandesk.api.dashboard.controller.DashboardController;
+import com.avandesk.api.dashboard.service.DashboardPainelService;
 import com.avandesk.api.dashboard.service.DashboardService;
 import com.avandesk.api.usuario.repository.UsuarioRepository;
 import com.avandesk.api.usuario.service.JwtService;
@@ -37,6 +38,7 @@ class GestorUnidadeControllerTest {
     @MockitoBean private FilaChamadosService filaChamadosService;
     @MockitoBean private AnexoService anexoService;
     @MockitoBean private DashboardService dashboardService;
+    @MockitoBean private DashboardPainelService dashboardPainelService;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private UsuarioRepository usuarioRepository;
 

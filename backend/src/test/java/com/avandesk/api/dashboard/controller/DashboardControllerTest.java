@@ -1,7 +1,14 @@
 package com.avandesk.api.dashboard.controller;
 
 import com.avandesk.api.core.config.SecurityConfig;
+import com.avandesk.api.dashboard.dto.AgrupamentoVolumeBarras;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse;
+import com.avandesk.api.dashboard.dto.DashboardResumoResponse;
+import com.avandesk.api.dashboard.dto.DashboardResumoResponse.PeriodoEscopoDto;
+import com.avandesk.api.dashboard.dto.DistribuicaoPrioridadesResponse;
+import com.avandesk.api.dashboard.dto.DistribuicaoPrioridadesResponse.ItemPrioridadeDto;
+import com.avandesk.api.dashboard.dto.VolumeBarrasResponse;
+import com.avandesk.api.dashboard.dto.VolumeBarrasResponse.ItemVolumeBarrasDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.AlertasProcessoDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ChamadosPorResponsavelDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ChamadosPorUnidadeDto;
@@ -15,6 +22,7 @@ import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.ProblemaRecorren
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.SlaPorPrioridadeDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.TempoTerceirosFornecedorDto;
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.VolumeItemDto;
+import com.avandesk.api.dashboard.service.DashboardPainelService;
 import com.avandesk.api.dashboard.service.DashboardService;
 import com.avandesk.api.usuario.repository.UsuarioRepository;
 import com.avandesk.api.usuario.service.JwtService;
@@ -48,6 +56,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private DashboardService dashboardService;
+
+    @MockitoBean
+    private DashboardPainelService dashboardPainelService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -106,6 +117,72 @@ class DashboardControllerTest {
             .andExpect(jsonPath("$.data.tempo_em_terceiros[0].fornecedor").value("Fornecedor de Agendamento Ltda."));
 
         verify(dashboardService).consultarMetricas(inicio, fim, unidadeId);
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR_UNIDADE")
+    void devePermitirGestorUnidadeNosEndpointsHu23() throws Exception {
+        UUID unidadeId = UUID.randomUUID();
+        when(dashboardPainelService.obterResumo(any(), any(), any(), any())).thenReturn(
+            new DashboardResumoResponse(
+                new PeriodoEscopoDto(Instant.now().minusSeconds(3600), Instant.now(), unidadeId, "U.03 Boa Viagem"),
+                4L, 75.0, 4L, 1L, 600.0, 3200.0
+            )
+        );
+        when(dashboardPainelService.obterVolumeBarras(any(), any(), any(), any(), any())).thenReturn(
+            new VolumeBarrasResponse(
+                AgrupamentoVolumeBarras.DIARIO,
+                4L,
+                List.of(new ItemVolumeBarrasDto("2026-12-02", "02/12", 4L, 100.0))
+            )
+        );
+        when(dashboardPainelService.obterDistribuicaoPrioridades(any(), any(), any(), any())).thenReturn(
+            new DistribuicaoPrioridadesResponse(
+                4L,
+                List.of(new ItemPrioridadeDto("ALTA", "P1", "Alta · P1", 4L, 100.0))
+            )
+        );
+
+        mockMvc.perform(get("/api/v1/dashboard/resumo"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total_em_aberto").value(4))
+            .andExpect(jsonPath("$.data.total_estourados").value(1))
+            .andExpect(jsonPath("$.data.periodo.unidade_nome_efetivo").value("U.03 Boa Viagem"));
+
+        mockMvc.perform(get("/api/v1/dashboard/volume-barras"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total_geral").value(4))
+            .andExpect(jsonPath("$.data.itens[0].rotulo").value("02/12"));
+
+        mockMvc.perform(get("/api/v1/dashboard/distribuicao-prioridades"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total_geral").value(4))
+            .andExpect(jsonPath("$.data.itens[0].codigo").value("P1"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ANALISTA_SUPORTE")
+    void deveRecusarAnalistaNosEndpointsHu23() throws Exception {
+        mockMvc.perform(get("/api/v1/dashboard/resumo")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/dashboard/volume-barras")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/dashboard/distribuicao-prioridades")).andExpect(status().isForbidden());
+        verifyNoInteractions(dashboardPainelService);
+    }
+
+    @Test
+    @WithMockUser(roles = "GESTOR_UNIDADE")
+    void devePermitirAcessoAoPainelMetricasParaGestorDeUnidade() throws Exception {
+        UUID unidadeId = UUID.randomUUID();
+        Instant inicio = Instant.parse("2026-10-01T00:00:00Z");
+        Instant fim = Instant.parse("2026-10-31T00:00:00Z");
+        when(dashboardService.consultarMetricas(any(), any(), any()))
+            .thenReturn(respostaExemplo(inicio, fim, unidadeId));
+
+        mockMvc.perform(get("/api/v1/dashboard/metricas"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.periodo.unidade_id_filtro").value(unidadeId.toString()));
+
+        verify(dashboardService).consultarMetricas(null, null, null);
     }
 
     private static DashboardMetricasResponse respostaExemplo(Instant inicio, Instant fim, UUID unidadeId) {

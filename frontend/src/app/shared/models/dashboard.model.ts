@@ -114,3 +114,48 @@ export interface DashboardMetricas {
   volume_por_categoria: VolumeItem[];
   volume_por_equipamento: VolumeItem[];
 }
+
+export type AgrupamentoVolumeBarras = 'DIARIO' | 'SEMANAL' | 'MENSAL' | 'UNIDADE' | 'CATEGORIA';
+
+export interface PeriodoEscopoHu23 {
+  inicio: string;
+  fim: string;
+  unidade_id_efetivo: string | null;
+  unidade_nome_efetivo: string | null;
+}
+
+export interface DashboardResumoHu23 {
+  periodo: PeriodoEscopoHu23;
+  total_em_aberto: number;
+  percentual_resolvido_no_prazo: number;
+  total_resolvidos_avaliados: number;
+  total_estourados: number;
+  tempo_medio_primeira_resposta_segundos: number;
+  tempo_medio_resolucao_segundos: number;
+}
+
+export interface ItemVolumeBarras {
+  chave: string;
+  rotulo: string;
+  volume: number;
+  incidencia_percentual: number;
+}
+
+export interface VolumeBarrasHu23 {
+  agrupamento: AgrupamentoVolumeBarras;
+  total_geral: number;
+  itens: ItemVolumeBarras[];
+}
+
+export interface ItemDistribuicaoPrioridade {
+  prioridade: 'ALTA' | 'MEDIA' | 'BAIXA' | 'SEM_PRIORIDADE';
+  codigo: string;
+  rotulo: string;
+  quantidade: number;
+  percentual: number;
+}
+
+export interface DistribuicaoPrioridadesHu23 {
+  total_geral: number;
+  itens: ItemDistribuicaoPrioridade[];
+}

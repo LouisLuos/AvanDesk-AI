@@ -1,0 +1,199 @@
+<div class="space-y-5">
+  <a routerLink="/solicitante/chamados" class="inline-flex items-center gap-1 text-xs font-semibold text-[#2d5bff] hover:underline">
+    ← Voltar para Meus Chamados
+  </a>
+
+  @if (carregando()) {
+    <div class="rounded-xl border border-[#e2e5ec] bg-white p-10 text-center text-xs text-[#6b7280]">
+      Carregando conversa e detalhes do chamado...
+    </div>
+  } @else if (erro(); as msgErro) {
+    <div class="rounded-xl border border-[#dc2626]/30 bg-white p-8 text-center">
+      <p class="text-sm font-semibold text-[#dc2626]">{{ msgErro }}</p>
+      <a
+        routerLink="/solicitante/chamados"
+        class="mt-4 inline-flex rounded-lg bg-[#2d5bff] px-4 py-2 text-xs font-semibold text-white"
+      >
+        Voltar para Meus Chamados
+      </a>
+    </div>
+  } @else if (chamado(); as item) {
+    <!-- Cabeçalho -->
+    <header class="rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="font-mono text-sm font-bold text-[#2d5bff]">{{ item.codigo }}</span>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" [class]="estiloStatus(item.status)">
+            {{ rotuloStatus(item.status) }}
+          </span>
+        </div>
+        <span class="text-xs text-[#6b7280]">Aberto em {{ formatarData(item.aberto_em) }}</span>
+      </div>
+
+      <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#14161b]">{{ item.descricao }}</p>
+
+      <div class="mt-4 flex flex-wrap gap-2 text-[11px] text-[#4b5563]">
+        <span class="rounded bg-[#f4f5f8] px-2.5 py-1 font-medium">{{ item.unidade.nome }}</span>
+        @if (item.categoria; as cat) {
+          <span class="rounded bg-[#f4f5f8] px-2.5 py-1 font-medium">{{ cat.nome }}</span>
+        }
+        @if (item.sistema_equipamento; as sist) {
+          <span class="rounded bg-[#f4f5f8] px-2.5 py-1 font-medium">{{ sist.nome }}</span>
+        }
+        <span class="rounded bg-[#f4f5f8] px-2.5 py-1 font-medium">
+          {{ item.responsavel_nome ? 'Analista: ' + item.responsavel_nome : 'Aguardando atribuição' }}
+        </span>
+      </div>
+    </header>
+
+    <!-- Aviso AGUARDANDO / SOLICITANTE -->
+    @if (item.status === 'AGUARDANDO' && item.motivo_espera === 'SOLICITANTE') {
+      <div
+        id="banner-aguardando-solicitante"
+        class="rounded-xl border border-[#f59e0b]/40 bg-[#fffbeb] px-5 py-3.5 text-xs text-[#92400e]"
+        role="status"
+      >
+        <strong class="font-bold">A equipe aguarda o seu retorno:</strong>
+        responda na conversa abaixo para retomar o atendimento deste chamado automaticamente.
+      </div>
+    }
+
+    <!-- Banner RESOLVIDO (RN20: Confirmar ou Reabrir em até 7 dias) -->
+    @if (item.status === 'RESOLVIDO') {
+      <section
+        id="banner-solucao-solicitante"
+        class="rounded-xl border border-[#22c55e]/40 bg-[#f0fdf4] p-5 shadow-xs"
+        aria-label="Solução aplicada"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1.5">
+            <h2 class="text-sm font-bold text-[#15803d]">Solução registrada pelo suporte</h2>
+            @if (item.resolucao) {
+              <p class="whitespace-pre-line text-xs leading-relaxed text-[#14532d]">{{ item.resolucao }}</p>
+            }
+            @if (item.pode_reabrir_ou_confirmar) {
+              <p class="text-[11px] text-[#166534]">
+                O problema foi resolvido? Confirme abaixo para encerrar o chamado, ou envie uma mensagem no chat em até 7 dias caso o problema persista para reabrir automaticamente.
+              </p>
+            } @else {
+              <p class="text-[11px] text-[#166534]">
+                O prazo de 7 dias para reabertura já expirou. Se precisar de um novo atendimento, abra um novo chamado.
+              </p>
+            }
+          </div>
+
+          <button
+            type="button"
+            id="btn-confirmar-solucao"
+            [disabled]="confirmandoResolucao()"
+            (click)="confirmarResolucao()"
+            class="shrink-0 rounded-lg bg-[#16a34a] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#15803d] disabled:opacity-60"
+          >
+            {{ confirmandoResolucao() ? 'Confirmando...' : 'Confirmar Solução (Fechar)' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- Thread de Chat Texto (HU18) -->
+    <app-chat-thread
+      [mensagens]="mensagensChat()"
+      perfil="SOLICITANTE"
+      titulo="Conversa com o Suporte"
+      subtitulo="Troque mensagens de texto com o analista responsável (atualiza automaticamente a cada 15s)"
+      [bloqueado]="chamadoEncerrado() || (item.status === 'RESOLVIDO' && !item.pode_reabrir_ou_confirmar)"
+      [mensagemBloqueio]="item.status === 'RESOLVIDO'
+        ? 'O prazo de 7 dias para reabertura terminou. Confirme a solução acima ou abra um novo chamado.'
+        : 'Este chamado foi encerrado (' + rotuloStatus(item.status) + ') e não aceita novas mensagens.'"
+      [enviando]="enviandoMensagem()"
+      [permitirNotaInterna]="false"
+      [pollingAtivo]="!chamadoEncerrado()"
+      [placeholder]="item.status === 'RESOLVIDO'
+        ? 'Se o problema persiste, descreva aqui para reabrir o chamado...'
+        : 'Escreva sua mensagem para o suporte...'"
+      (enviarMensagem)="enviarMensagem($event)"
+      (atualizarThread)="atualizarMensagensSilencioso()"
+    />
+
+    <!-- Evidências enviadas na abertura (Ocultas por padrão - HU21) -->
+    @if (anexos().length) {
+      <section class="rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs" aria-label="Anexos do chamado">
+        <h2 class="text-sm font-bold text-[#14161b]">Anexos enviados na abertura ({{ anexos().length }})</h2>
+        <p class="mt-0.5 text-[11px] text-[#6b7280]">
+          Ocultos por padrão (LGPD). Cada visualização é auditada no histórico.
+        </p>
+
+        <div class="mt-3 space-y-2.5">
+          @for (anexo of anexos(); track anexo.id) {
+            <div class="rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="truncate text-xs font-semibold text-[#14161b]">{{ anexo.nome_original }}</p>
+                  <p class="text-[11px] text-[#6b7280]">
+                    {{ formatarTamanhoBytes(anexo.tamanho_bytes) }} · {{ anexo.mime_type }}
+                  </p>
+                </div>
+
+                @if (anexosRevelados()[anexo.id]) {
+                  <button
+                    type="button"
+                    (click)="ocultarAnexoRevelado(anexo.id)"
+                    class="rounded-lg border border-[#e2e5ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#4b5563]"
+                  >
+                    Ocultar
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    [disabled]="carregandoAnexoId() === anexo.id"
+                    (click)="solicitarVisualizacaoAnexo(anexo)"
+                    class="rounded-lg bg-[#2d5bff] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e3fcc] disabled:opacity-60"
+                  >
+                    {{ carregandoAnexoId() === anexo.id ? 'Carregando...' : 'Visualizar Evidência' }}
+                  </button>
+                }
+              </div>
+
+              @if (anexosRevelados()[anexo.id]; as revelado) {
+                <div class="mt-3 rounded-lg border border-[#e2e5ec] bg-white p-2">
+                  <img [src]="revelado.url" [alt]="revelado.nome" class="max-h-96 w-full rounded object-contain" />
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (anexoParaConfirmar(); as anexoModal) {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div class="w-full max-w-md rounded-xl border border-[#e2e5ec] bg-white p-6 shadow-xl">
+          <h3 class="text-sm font-bold text-[#14161b]">Confirmar visualização auditada</h3>
+          <p class="mt-2 text-xs leading-relaxed text-[#4b5563]">
+            Você está prestes a visualizar <strong class="text-[#14161b]">{{ anexoModal.nome_original }}</strong>. Esta ação será registrada no histórico do chamado.
+          </p>
+          <div class="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              (click)="cancelarVisualizacaoAnexo()"
+              class="rounded-lg border border-[#e2e5ec] bg-white px-4 py-2 text-xs font-semibold text-[#363b47]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              (click)="confirmarVisualizacaoAnexo()"
+              class="rounded-lg bg-[#2d5bff] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e3fcc]"
+            >
+              Confirmar e Visualizar
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</div>

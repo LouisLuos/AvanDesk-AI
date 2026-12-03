@@ -22,6 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.UUID;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,7 +98,7 @@ class SimulacaoOperacaoSeederIntegracaoTest {
             Instant inicioAnterior = inicio.minus(Duration.ofDays(30));
 
             var resumo = dashboardRepository.buscarResumoIndicadores(
-                inicio, fim, inicioAnterior, inicio, null, origemTeste
+                inicio, fim, inicioAnterior, inicio, (Collection<UUID>) null, origemTeste
             );
             assertTrue(resumo.totalAtual() >= 100, "Esperava >= 100 chamados no período atual, veio " + resumo.totalAtual());
             assertTrue(resumo.totalAnterior() >= 68, "Esperava >= 68 chamados no período anterior, veio " + resumo.totalAnterior());

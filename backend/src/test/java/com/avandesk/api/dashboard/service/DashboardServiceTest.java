@@ -12,13 +12,16 @@ import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.TempoTerceirosFo
 import com.avandesk.api.dashboard.dto.DashboardMetricasResponse.VolumeItemDto;
 import com.avandesk.api.dashboard.repository.DashboardRepository;
 import com.avandesk.api.dashboard.repository.DashboardRepository.ResumoIndicadoresRow;
+import com.avandesk.api.usuario.service.UsuarioLogadoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,11 +42,18 @@ class DashboardServiceTest {
     @Mock
     private DashboardRepository dashboardRepository;
 
+    @Mock
+    private UsuarioLogadoService usuarioLogadoService;
+
     private DashboardService dashboardService;
 
     @BeforeEach
     void setUp() {
-        dashboardService = new DashboardService(dashboardRepository, new NexoProperties(OrigemDado.REAL));
+        dashboardService = new DashboardService(
+            dashboardRepository,
+            new NexoProperties(OrigemDado.REAL),
+            usuarioLogadoService
+        );
     }
 
     @Test
@@ -70,21 +80,22 @@ class DashboardServiceTest {
             1L                // M12 > 0 -> alerta crítico
         );
 
-        when(dashboardRepository.buscarResumoIndicadores(any(), any(), any(), any(), eq(unidadeId), eq(OrigemDado.REAL)))
+        Collection<UUID> filtroUnidade = List.of(unidadeId);
+        when(dashboardRepository.buscarResumoIndicadores(any(), any(), any(), any(), eq(filtroUnidade), eq(OrigemDado.REAL)))
             .thenReturn(resumo);
-        when(dashboardRepository.buscarChamadosPorUnidade(inicio, fim, OrigemDado.REAL))
+        when(dashboardRepository.buscarChamadosPorUnidade(inicio, fim, (Collection<UUID>) null, OrigemDado.REAL))
             .thenReturn(List.of(new ChamadosPorUnidadeDto(unidadeId, "U.03 Boa Viagem", "LUM-BVG", 52L, 48L, 78.0, 3200.0)));
-        when(dashboardRepository.buscarChamadosAbertosPorResponsavel(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarChamadosAbertosPorResponsavel(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new ChamadosPorResponsavelDto(UUID.randomUUID(), "Analista 01", 8L, 2L)));
-        when(dashboardRepository.buscarSlaPorPrioridade(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarSlaPorPrioridade(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new SlaPorPrioridadeDto("ALTA", "Alta (P1)", 7200L, 20L, 15L, 75.0, true)));
-        when(dashboardRepository.buscarProblemasRecorrentes(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarProblemasRecorrentes(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new ProblemaRecorrenteDto("Lentidão no agendamento", 6L, fim, List.of("U.07 Recife Centro"))));
-        when(dashboardRepository.buscarTempoEmTerceiros(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarTempoEmTerceiros(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new TempoTerceirosFornecedorDto("Fornecedor X", 4L, 3L, 183600.0)));
-        when(dashboardRepository.buscarVolumePorCategoria(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarVolumePorCategoria(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new VolumeItemDto(UUID.randomUUID(), "Sistema hospitalar", 80L)));
-        when(dashboardRepository.buscarVolumePorEquipamento(inicio, fim, unidadeId, OrigemDado.REAL))
+        when(dashboardRepository.buscarVolumePorEquipamento(inicio, fim, filtroUnidade, OrigemDado.REAL))
             .thenReturn(List.of(new VolumeItemDto(UUID.randomUUID(), "Impressora de etiquetas", 40L)));
 
         DashboardMetricasResponse resposta = dashboardService.consultarMetricas(inicio, fim, unidadeId);
@@ -115,7 +126,7 @@ class DashboardServiceTest {
             eq(fim),
             eq(Instant.parse("2026-09-01T00:00:00Z")),
             eq(inicio),
-            eq(unidadeId),
+            eq(filtroUnidade),
             eq(OrigemDado.REAL)
         );
     }
@@ -138,7 +149,8 @@ class DashboardServiceTest {
             42.0, 15.0, 0L
         );
 
-        when(dashboardRepository.buscarResumoIndicadores(any(), any(), any(), any(), any(), eq(OrigemDado.REAL)))
+        when(dashboardRepository.buscarResumoIndicadores(
+            any(), any(), any(), any(), ArgumentMatchers.<Collection<UUID>>any(), eq(OrigemDado.REAL)))
             .thenReturn(vazio);
 
         DashboardMetricasResponse resposta = dashboardService.consultarMetricas(inicio, fim, null);
