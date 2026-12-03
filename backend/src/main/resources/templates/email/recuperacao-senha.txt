@@ -1,0 +1,9 @@
+Olá, [(${nome})].
+
+Recebemos uma solicitação para redefinir a senha da sua conta no Nexo. Para escolher uma nova senha, abra o endereço abaixo:
+
+[(${link})]
+
+O link vale até [(${validoAte})] e só pode ser usado uma vez.
+
+Se você não solicitou a redefinição de senha, ignore este e-mail — sua senha atual continua a mesma. Esta é uma mensagem automática do Nexo; não responda.
