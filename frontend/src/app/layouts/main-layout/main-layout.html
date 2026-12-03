@@ -33,6 +33,8 @@
             id="busca-global"
             type="search"
             placeholder="Buscar chamado..."
+            [value]="buscaGlobal()"
+            (input)="aoDigitarBuscaGlobal(campoBusca.value)"
             (keydown.enter)="buscar($event, campoBusca)"
             class="h-9 w-56 rounded-md border border-[#e2e5ec] bg-white pr-3 pl-8 text-sm text-[#14161b] placeholder:text-[#9aa2b1] outline-none transition focus:border-[#2d5bff] focus:ring-2 focus:ring-[#e8edff] lg:w-64"
           />

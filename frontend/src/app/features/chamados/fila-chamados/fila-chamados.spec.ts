@@ -5,8 +5,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import {
   ChamadoResumo,
@@ -339,25 +339,56 @@ describe('FilaChamados integrada ao GET /chamados (HU14)', () => {
 
   // ---------- busca pelo código ----------
 
-  it('deve buscar pelo código só ao apertar Enter e voltar à lista ao apagar o campo', () => {
-    configurar();
-    responder();
+  it('deve buscar pelo código com debounce ao digitar, imediatamente no Enter e voltar à lista ao apagar', () => {
+    vi.useFakeTimers();
+    try {
+      configurar();
+      responder();
 
-    component['digitarBusca']('lum-2026-000127');
-    http.expectNone((req) => req.url === '/api/v1/chamados');
+      component['digitarBusca']('000127');
+      http.expectNone((req) => req.url === '/api/v1/chamados');
 
-    component['aplicarBusca']();
-    expect(filtrosEnviados(responder())).toEqual({ codigo: ['lum-2026-000127'] });
+      vi.advanceTimersByTime(350);
+      expect(filtrosEnviados(responder())).toEqual({ codigo: ['000127'] });
 
-    component['digitarBusca']('');
-    expect(filtrosEnviados(responder())).toEqual({});
+      component['digitarBusca']('lum-2026-000127');
+      component['aplicarBusca']();
+      expect(filtrosEnviados(responder())).toEqual({ codigo: ['lum-2026-000127'] });
+
+      vi.advanceTimersByTime(400);
+      http.expectNone((req) => req.url === '/api/v1/chamados');
+
+      component['digitarBusca']('');
+      expect(filtrosEnviados(responder())).toEqual({});
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('deve usar a busca do cabeçalho (?busca=) já na primeira carga', () => {
-    configurar('LUM-2026-000127');
+  it('deve usar a busca do cabeçalho (?busca=) e limpar a fila quando o query param for removido', () => {
+    const querySubject = new BehaviorSubject<ParamMap>(convertToParamMap({ busca: '000127' }));
+    TestBed.configureTestingModule({
+      imports: [FilaChamados],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: querySubject.asObservable() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(FilaChamados);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    http.expectOne((req) => req.url === '/api/v1/unidades').flush(envelope(UNIDADES));
 
-    expect(filtrosEnviados(responder())).toEqual({ codigo: ['LUM-2026-000127'] });
-    expect(component['busca']()).toBe('LUM-2026-000127');
+    expect(filtrosEnviados(responder())).toEqual({ codigo: ['000127'] });
+    expect(component['busca']()).toBe('000127');
+
+    querySubject.next(convertToParamMap({}));
+    expect(filtrosEnviados(responder())).toEqual({});
+    expect(component['busca']()).toBe('');
+    expect(component['codigoBuscado']()).toBe('');
   });
 
   // ---------- conteúdo da tela ----------
