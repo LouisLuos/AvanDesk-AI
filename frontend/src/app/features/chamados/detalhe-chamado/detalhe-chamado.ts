@@ -10,6 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
@@ -387,7 +388,9 @@ export class DetalheChamado implements OnInit, OnDestroy {
   protected readonly errosEncerramento = signal<string[]>([]);
   protected readonly tamanhoMinimoJustificativaEncerramento = TAMANHO_MINIMO_JUSTIFICATIVA_ENCERRAMENTO;
 
-  protected readonly podeEncerrar = computed(() => this.chamado()?.status === 'RESOLVIDO');
+  protected readonly podeEncerrar = computed(
+    () => !this.ehGestorUnidade() && this.chamado()?.status === 'RESOLVIDO',
+  );
 
   protected readonly faltaCausaRaiz = computed(
     () =>
@@ -507,6 +510,9 @@ export class DetalheChamado implements OnInit, OnDestroy {
 
   protected readonly idChamado = signal(this.route.snapshot.paramMap.get('id') ?? '');
   protected readonly usuarioLogado = computed(() => this.authService.usuario());
+  protected readonly ehGestorUnidade = computed(
+    () => this.usuarioLogado()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
 
   constructor() {
     this.route.paramMap?.pipe(takeUntilDestroyed()).subscribe((params) => {

@@ -33,10 +33,28 @@
             id="busca-global"
             type="search"
             placeholder="Buscar chamado..."
+            [value]="buscaGlobal()"
+            (input)="aoDigitarBuscaGlobal(campoBusca.value)"
             (keydown.enter)="buscar($event, campoBusca)"
             class="h-9 w-56 rounded-md border border-[#e2e5ec] bg-white pr-3 pl-8 text-sm text-[#14161b] placeholder:text-[#9aa2b1] outline-none transition focus:border-[#2d5bff] focus:ring-2 focus:ring-[#e8edff] lg:w-64"
           />
         </div>
+
+        <!-- Contexto da unidade fixado no topo para Gestor de Unidade (HU20) -->
+        @if (rotuloUnidadeGestor(); as unidadeGestor) {
+          <div
+            id="badge-unidade-gestor"
+            class="hidden items-center gap-1.5 rounded-full border border-[#2d5bff]/30 bg-[#e8edff] px-3 py-1 text-xs font-semibold text-[#1e3fcc] md:inline-flex"
+            [title]="'Unidade sob gestão: ' + unidadeGestor"
+          >
+            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+              <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+              <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+            </svg>
+            <span class="max-w-[180px] truncate">{{ unidadeGestor }}</span>
+          </div>
+        }
 
         <!-- Selo Discreto de Modo Simulado com Tooltip (FE-02 / seção 9.1) -->
         @if (modoSimulado) {

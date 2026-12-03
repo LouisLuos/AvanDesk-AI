@@ -30,6 +30,9 @@ public final class ChamadoSpecification {
         if (filtro.unidadeId() != null) {
             condicoes.add(daUnidade(filtro.unidadeId()));
         }
+        if (filtro.unidadeIdsPermitidas() != null) {
+            condicoes.add(dasUnidades(filtro.unidadeIdsPermitidas()));
+        }
         if (filtro.prioridade() != null) {
             condicoes.add(comPrioridade(filtro.prioridade()));
         }
@@ -57,6 +60,13 @@ public final class ChamadoSpecification {
 
     static Specification<Chamado> daUnidade(UUID unidadeId) {
         return (root, query, cb) -> cb.equal(root.get("unidade").get("id"), unidadeId);
+    }
+
+    static Specification<Chamado> dasUnidades(Collection<UUID> unidadeIds) {
+        if (unidadeIds.isEmpty()) {
+            return (root, query, cb) -> cb.disjunction();
+        }
+        return (root, query, cb) -> root.get("unidade").get("id").in(unidadeIds);
     }
 
     /** Prioridade da fila: avalia a prioridade final ou a sugerida como fallback. */
@@ -87,9 +97,16 @@ public final class ChamadoSpecification {
         );
     }
 
-    /** Busca exata: o código é gravado em maiúsculas (LUM-AAAA-NNNNNN). */
+    /** Busca parcial e case-insensitive pelo código (ex.: 000127 ou LUM-2026-000127). */
     static Specification<Chamado> comCodigo(String codigo) {
-        String normalizado = codigo.trim().toUpperCase(Locale.ROOT);
-        return (root, query, cb) -> cb.equal(root.get("codigo"), normalizado);
+        String normalizado = escaparLike(codigo.trim().toUpperCase(Locale.ROOT));
+        return (root, query, cb) -> cb.like(cb.upper(root.get("codigo")), "%" + normalizado + "%", '\\');
+    }
+
+    private static String escaparLike(String valor) {
+        return valor
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_");
     }
 }

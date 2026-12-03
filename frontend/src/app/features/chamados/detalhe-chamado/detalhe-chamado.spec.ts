@@ -1543,4 +1543,48 @@ describe('DetalheChamado Component & Integração HU02 / HU05', () => {
       expect(component['chamado']()?.responsavel?.nome).toBe('Outro Analista');
     });
   });
+
+  describe('Visão somente leitura do Gestor de Unidade (HU20 / RN04 / RN06)', () => {
+    it('deve exibir badge somente leitura, ocultar todas as ações operacionais e bloquear anexos para GESTOR_UNIDADE', () => {
+      const authService = TestBed.inject(AuthService);
+      vi.spyOn(authService, 'usuario').mockReturnValue({
+        id: 'u-gestor',
+        nome: 'Gestor Boa Viagem',
+        email: 'gestor.bvg@lumen.local',
+        perfil: 'GESTOR_UNIDADE',
+        unidades: [{ id: 'u-1', nome: 'U.03 Boa Viagem' }],
+      });
+      vi.spyOn(chamadoService, 'buscarPorId').mockReturnValue(of(mockDetalhe));
+      vi.spyOn(chamadoService, 'listarAnexos').mockReturnValue(
+        of([
+          {
+            id: 'anx-1',
+            chamado_id: mockDetalhe.id,
+            nome_original: 'print-erro.png',
+            mime_type: 'image/png',
+            tamanho_bytes: 2048,
+            hash_sha256: 'a'.repeat(64),
+            enviado_por_id: 'a-1',
+            enviado_por_nome: 'Analista Um',
+            criado_em: '2026-11-26T13:00:00Z',
+          },
+        ]),
+      );
+
+      fixture = TestBed.createComponent(DetalheChamado);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#badge-somente-leitura')).not.toBeNull();
+      expect(el.querySelector('#btn-assumir-chamado')).toBeNull();
+      expect(el.querySelector('#btn-alterar-status')).toBeNull();
+      expect(el.querySelector('#btn-avaliar-prioridade')).toBeNull();
+      expect(el.querySelector('#btn-encerrar-chamado')).toBeNull();
+      expect(el.querySelector('#btn-registrar-retorno')).toBeNull();
+      expect(el.querySelector('#secao-registrar-contato-titulo')).toBeNull();
+      expect(component['podeVisualizarAnexos']()).toBe(false);
+      expect(component['podeAnexarNoDetalhe']()).toBe(false);
+    });
+  });
 });

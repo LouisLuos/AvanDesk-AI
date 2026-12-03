@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { MODO_SIMULADO } from '../../core/config/modo-simulado';
 import {
   PERFIS_ADMINISTRACAO,
@@ -28,6 +30,19 @@ export class MainLayout {
   private readonly toast = inject(ToastService);
 
   protected readonly modoSimulado = inject(MODO_SIMULADO);
+  protected readonly buscaGlobal = signal('');
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        const arvore = this.router.parseUrl(this.router.url);
+        this.buscaGlobal.set((arvore.queryParams['busca'] as string) ?? '');
+      });
+  }
   protected readonly usuario = computed(() => {
     const autenticado = this.authService.usuario();
     if (!autenticado) {
@@ -37,6 +52,17 @@ export class MainLayout {
       ...autenticado,
       perfil: ROTULOS_PERFIL[autenticado.perfil] ?? autenticado.perfil,
     };
+  });
+
+  /** Contexto da unidade fixado no topo para Gestor de Unidade (HU20). */
+  protected readonly rotuloUnidadeGestor = computed(() => {
+    const autenticado = this.authService.usuario();
+    if (!autenticado || autenticado.perfil !== PERFIL_GESTOR_UNIDADE) {
+      return null;
+    }
+    const unidades = autenticado.unidades ?? [];
+    if (unidades.length === 0) return null;
+    return unidades[0].nome;
   });
 
   /** Exibe apenas os itens de navegação autorizados para o perfil logado. */
@@ -64,11 +90,24 @@ export class MainLayout {
       .toUpperCase();
   }
 
+  protected aoDigitarBuscaGlobal(valor: string): void {
+    this.buscaGlobal.set(valor);
+    if (!valor.trim() && this.router.url.startsWith('/chamados')) {
+      const arvore = this.router.parseUrl(this.router.url);
+      if (arvore.queryParams['busca'] !== undefined) {
+        void this.router
+          .navigate(['/chamados'], { queryParams: { busca: null }, queryParamsHandling: 'merge' })
+          .catch(() => false);
+      }
+    }
+  }
+
   protected buscar(evento: Event, campo: HTMLInputElement): void {
     const teclado = evento as KeyboardEvent;
     if (teclado.isComposing || teclado.keyCode === 229) return;
     const termo = campo.value.trim();
-    this.router.navigate(['/chamados'], { queryParams: { busca: termo || null } });
+    this.buscaGlobal.set(termo);
+    void this.router.navigate(['/chamados'], { queryParams: { busca: termo || null } }).catch(() => false);
   }
 
   protected logout(): void {

@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subscription, finalize } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { PERFIL_GESTOR_UNIDADE } from '../../../core/config/perfis';
+import { AuthService } from '../../../core/services/auth.service';
 import { ChamadoService } from '../../../core/services/chamado.service';
 import { SlaService } from '../../../core/services/sla.service';
 import { UnidadeService } from '../../../core/services/unidade.service';
@@ -80,12 +82,27 @@ const ESTILO_SLA: Record<SituacaoSla, { texto: string; barra: string }> = {
  * mudar um filtro recarrega a página 1 mantendo os demais; trocar de página mantém os filtros.
  */
 export class FilaChamados implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly chamadoService = inject(ChamadoService);
   private readonly unidadeService = inject(UnidadeService);
   private readonly slaService = inject(SlaService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly ehGestorUnidade = computed(
+    () => this.authService.usuario()?.perfil === PERFIL_GESTOR_UNIDADE,
+  );
+  protected readonly unidadesGestor = computed(
+    () => this.authService.usuario()?.unidades ?? [],
+  );
+  protected readonly unidadeFixaGestor = computed(() =>
+    this.ehGestorUnidade() && this.unidadesGestor().length > 0 ? this.unidadesGestor()[0] : null,
+  );
   private requisicao?: Subscription;
   /** A busca do cabeçalho só recarrega depois do primeiro carregamento (ngOnInit). */
   private iniciado = false;
+  private ultimoQueryBusca: string | null = null;
+  private readonly buscaDigitada$ = new Subject<string>();
 
   protected readonly canais = CANAIS_ORIGEM;
   protected readonly statusOpcoes = STATUS_CHAMADO;
@@ -97,22 +114,36 @@ export class FilaChamados implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly erroCarregamento = signal<string | null>(null);
 
-  /** Texto digitado; só vira filtro (código exato) ao apertar Enter ou ao ser apagado. */
+  /** Texto digitado; dispara busca parcial por código com debounce, Enter ou ao limpar. */
   protected readonly busca = signal('');
   protected readonly codigoBuscado = signal('');
 
   constructor() {
-    // Busca global do cabeçalho: /chamados?busca=LUM-2026-000127
-    inject(ActivatedRoute)
-      .queryParamMap.pipe(takeUntilDestroyed())
-      .subscribe((params) => {
-        const termo = params.get('busca');
+    // Busca global do cabeçalho: /chamados?busca=LUM-2026-000127 (ou parcial: 000127)
+    this.route.queryParamMap?.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const termo = params.get('busca');
+      if (!this.iniciado) {
+        this.ultimoQueryBusca = termo;
         if (termo !== null) {
           this.busca.set(termo);
           this.codigoBuscado.set(termo.trim());
           this.pagina.set(1);
-          if (this.iniciado) this.carregar();
         }
+        return;
+      }
+      if (termo === this.ultimoQueryBusca) return;
+      this.ultimoQueryBusca = termo;
+      this.busca.set(termo ?? '');
+      this.codigoBuscado.set((termo ?? '').trim());
+      this.pagina.set(1);
+      this.carregar();
+    });
+
+    this.buscaDigitada$
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((termo) => {
+        if (termo === this.codigoBuscado()) return;
+        this.executarBusca(termo);
       });
   }
 
@@ -193,7 +224,7 @@ export class FilaChamados implements OnInit {
   protected readonly temFiltroAtivo = computed(
     () =>
       !!this.codigoBuscado() ||
-      !!this.filtroUnidade() ||
+      (!this.unidadeFixaGestor() && !!this.filtroUnidade()) ||
       !!this.filtroStatus() ||
       !!this.filtroPrioridade() ||
       !!this.filtroCanal() ||
@@ -204,6 +235,10 @@ export class FilaChamados implements OnInit {
 
   ngOnInit(): void {
     this.iniciado = true;
+    const fixa = this.unidadeFixaGestor();
+    if (fixa) {
+      this.filtroUnidade.set(fixa.id);
+    }
     this.carregarUnidades();
     this.carregar();
   }
@@ -244,14 +279,43 @@ export class FilaChamados implements OnInit {
 
   protected digitarBusca(texto: string): void {
     this.busca.set(texto);
-    // Apagar o campo volta a lista completa, sem precisar apertar Enter.
-    if (!texto.trim() && this.codigoBuscado()) this.aplicarBusca();
+    const normalizado = texto.trim();
+    if (!normalizado) {
+      this.buscaDigitada$.next('');
+      if (this.codigoBuscado() || this.ultimoQueryBusca !== null) {
+        this.executarBusca('');
+      }
+      return;
+    }
+    this.buscaDigitada$.next(normalizado);
   }
 
   protected aplicarBusca(): void {
-    this.codigoBuscado.set(this.busca().trim());
+    const termo = this.busca().trim();
+    this.buscaDigitada$.next(termo);
+    this.executarBusca(termo);
+  }
+
+  private executarBusca(termo: string): void {
+    this.codigoBuscado.set(termo);
     this.pagina.set(1);
+    this.sincronizarQueryBusca(termo || null);
     this.carregar();
+  }
+
+  private sincronizarQueryBusca(busca: string | null): void {
+    if (this.ultimoQueryBusca === busca) return;
+    if (!busca && this.ultimoQueryBusca === null) return;
+    this.ultimoQueryBusca = busca;
+    if (this.router.url.startsWith('/chamados')) {
+      void this.router
+        .navigate(['/chamados'], {
+          queryParams: { busca },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        })
+        .catch(() => false);
+    }
   }
 
   /** Alterna a ordenação da coluna Atualizado em 3 cliques: padrão -> maior p/ menor -> menor p/ maior -> padrão. */
@@ -266,8 +330,10 @@ export class FilaChamados implements OnInit {
 
   protected limparFiltros(): void {
     this.busca.set('');
+    this.buscaDigitada$.next('');
     this.codigoBuscado.set('');
-    this.filtroUnidade.set('');
+    this.sincronizarQueryBusca(null);
+    this.filtroUnidade.set(this.unidadeFixaGestor()?.id ?? '');
     this.filtroStatus.set('');
     this.filtroPrioridade.set('');
     this.filtroCanal.set('');
@@ -301,6 +367,14 @@ export class FilaChamados implements OnInit {
   }
 
   private carregarUnidades(): void {
+    if (this.ehGestorUnidade() && this.unidadesGestor().length > 0) {
+      this.unidadesOpcoes.set(
+        [...this.unidadesGestor()]
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+          .map((u) => ({ valor: u.id, rotulo: u.nome })),
+      );
+      return;
+    }
     this.unidadeService.listar().subscribe({
       next: (unidades) =>
         this.unidadesOpcoes.set(

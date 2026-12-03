@@ -123,13 +123,19 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/solicitante/**").hasRole(PerfilUsuario.SOLICITANTE.name())
                 .requestMatchers("/api/v1/dashboard/metricas", "/api/v1/dashboard/resumo", "/api/v1/dashboard/volume-barras", "/api/v1/dashboard/distribuicao-prioridades")
                     .hasAnyRole(PerfilUsuario.LIDERANCA_TI.name(), PerfilUsuario.GESTOR_UNIDADE.name())
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/categorias")
-                    .hasAnyRole(
-                        PerfilUsuario.ANALISTA_SUPORTE.name(),
-                        PerfilUsuario.LIDERANCA_TI.name(),
-                        PerfilUsuario.GESTOR_UNIDADE.name(),
-                        PerfilUsuario.ADMIN.name()
-                    )
+                .requestMatchers(org.springframework.http.HttpMethod.GET,
+                    "/api/v1/chamados",
+                    "/api/v1/chamados/*",
+                    "/api/v1/unidades",
+                    "/api/v1/unidades/*",
+                    "/api/v1/categorias",
+                    "/api/v1/sistemas-equipamentos"
+                ).hasAnyRole(
+                    PerfilUsuario.ANALISTA_SUPORTE.name(),
+                    PerfilUsuario.LIDERANCA_TI.name(),
+                    PerfilUsuario.GESTOR_UNIDADE.name(),
+                    PerfilUsuario.ADMIN.name()
+                )
                 .requestMatchers("/api/v1/chamados/*/anexos", "/api/v1/chamados/*/anexos/**", "/api/v1/anexos/**").authenticated()
                 .anyRequest().hasAnyRole(PerfilUsuario.PERFIS_DA_EQUIPE)
             )
