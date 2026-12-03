@@ -75,17 +75,37 @@ Acesse `http://localhost:4200`.
 
 Todos os usuários de desenvolvimento/simulação usam a senha padrão **`nexo-dev-2026`**.
 
-| Perfil | E-mail | O que consegue demonstrar |
-| :--- | :--- | :--- |
-| **`LIDERANCA_TI`** | `lideranca@lumen.local` | **Painel Administrativo (`/api/v1/dashboard/metricas`)**, gestão de unidades e analistas |
-| `ANALISTA_SUPORTE` | `analista1@lumen.local` | Fila de chamados, triagem Matriz 3D, escalonamento e resolução |
-| `ANALISTA_SUPORTE` | `analista2@lumen.local` | Fila de chamados e atendimento |
-| `ANALISTA_SUPORTE` | `camila.ferreira@lumen.local` | Analista criada pelo seeder (carga em M02) |
-| `ANALISTA_SUPORTE` | `rafael.monteiro@lumen.local` | Analista criada pelo seeder (carga em M02) |
-| `ANALISTA_SUPORTE` | `lucas.barbosa@lumen.local` | Analista criada pelo seeder (carga em M02) |
-| `ANALISTA_SUPORTE` | `mariana.alencar@lumen.local` | Analista criada pelo seeder (carga em M02) |
-| `ANALISTA_SUPORTE` | `thiago.santana@lumen.local` | Analista criada pelo seeder (carga em M02) |
-| **`SOLICITANTE`** | `ana.ribeiro@lumen.local` | Conta de solicitante verificada (HU17) vinculada aos chamados simulados |
+| Perfil | Nome | E-mail | O que consegue demonstrar |
+| :--- | :--- | :--- | :--- |
+| **`LIDERANCA_TI`** | Liderança Dev | `lideranca@lumen.local` | **Painel Administrativo (`/api/v1/dashboard/metricas`)**, gestão de unidades, analistas e gestores |
+| `ANALISTA_SUPORTE` | Analista Dev Um | `analista1@lumen.local` | Fila de chamados, triagem Matriz 3D, escalonamento e resolução |
+| `ANALISTA_SUPORTE` | Analista Dev Dois | `analista2@lumen.local` | Fila de chamados e atendimento |
+| `ANALISTA_SUPORTE` | Camila Ferreira | `camila.ferreira@lumen.local` | Analista criada pelo seeder (carga em M02) |
+| `ANALISTA_SUPORTE` | Rafael Monteiro | `rafael.monteiro@lumen.local` | Analista criado pelo seeder (carga em M02) |
+| `ANALISTA_SUPORTE` | Lucas Barbosa | `lucas.barbosa@lumen.local` | Analista criado pelo seeder (carga em M02) |
+| `ANALISTA_SUPORTE` | Mariana Alencar | `mariana.alencar@lumen.local` | Analista criada pelo seeder (carga em M02) |
+| `ANALISTA_SUPORTE` | Thiago Santana | `thiago.santana@lumen.local` | Analista criado pelo seeder (carga em M02) |
+| **`GESTOR_UNIDADE`** | Gestor Boa Viagem | `gestor.bvg@lumen.local` | Painel executivo filtrado apenas para **U.03 Boa Viagem** (`LUM-BVG`, HU23) |
+| **`SOLICITANTE`** | Ana Paula Ribeiro | `ana.ribeiro@lumen.local` | Conta de solicitante verificada (HU17/HU18) vinculada aos chamados simulados |
+
+### Unidades da Rede Lúmen Diagnósticos (14 Unidades Ativas)
+
+| # | Código | Unidade | Localização | 24h | Origem |
+| :-: | :--- | :--- | :--- | :-: | :--- |
+| 1 | `LUM-DRB` | **U.01 Derby** | Praça do Derby, 210 | ✅ | Seeder `demo` |
+| 2 | `LUM-GRC` | **U.02 Graças** | Av. Rui Barbosa, 890 | Não | Seeder `demo` |
+| 3 | `LUM-BVG` | **U.03 Boa Viagem** | Rua Boa Viagem, 123 | Não | Base (`V6`) |
+| 4 | `LUM-ESP` | **U.04 Espinheiro** | Rua da Hora, 420 | Não | Seeder `demo` |
+| 5 | `LUM-OLI` | **U.05 Olinda** | Av. Getúlio Vargas, 1120 | Não | Seeder `demo` |
+| 6 | `LUM-CFT` | **U.06 Casa Forte** | Av. Dezessete de Agosto, 650 | Não | Seeder `demo` |
+| 7 | `LUM-RCT` | **U.07 Recife Centro** | Av. Agamenon Magalhães, 400 | ✅ | Base (`V6`) |
+| 8 | `LUM-PIN` | **U.08 Pina** | Av. Herculano Bandeira, 310 | ✅ | Seeder `demo` |
+| 9 | `LUM-MAD` | **U.09 Madalena** | Rua Real da Torre, 780 | Não | Seeder `demo` |
+| 10 | `LUM-PAU` | **U.10 Paulista** | Av. Marechal Floriano, 145 | Não | Seeder `demo` |
+| 11 | `LUM-BVT` | **U.11 Boa Vista** | Rua da Aurora, 50 | Não | Base (`V6`) |
+| 12 | `LUM-CAB` | **U.12 Cabo de Santo Agostinho** | Av. Historiador Pereira, 505 | Não | Seeder `demo` |
+| 13 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
+| 14 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
 
 ---
 

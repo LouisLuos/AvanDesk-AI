@@ -1,7 +1,7 @@
 # 📄 Documentação da API - MVP (Nexo)
 
 > **Projeto:** Nexo - Plataforma de Gerenciamento de Chamados (Rede Lúmen Diagnósticos)  
-> **Referência:** Histórias de Usuário HU01 a HU07, HU09 a HU14
+> **Referência:** Histórias de Usuário HU01 a HU23 e Recuperação de Senha
 
 Esta documentação descreve os endpoints da API RESTful projetada para atender aos fluxos do MVP. O design foi concebido com base nas regras de negócio hospitalares da Rede Lúmen: chamados não devem transitar dados clínicos sensíveis (LGPD / RN01), devem estar associados a uma unidade válida e a auditoria do histórico é estritamente imutável.
 
@@ -30,7 +30,7 @@ A API utiliza arquitetura **Stateless** (`SessionCreationPolicy.STATELESS`) com 
 
 ### 1.1. Autenticar no Sistema (Login)
 
-Autentica um usuário (`ANALISTA_SUPORTE`, `LIDERANCA_TI`, `ADMIN` ou `SOLICITANTE`) com e-mail e senha (validada via `BCrypt`), emitindo o JWT no cookie `HttpOnly` `nexo_access_token` (`Path=/api`, `SameSite=Lax`) e o cookie `XSRF-TOKEN` (`Path=/`, `HttpOnly=false`) para proteção CSRF nas mutações.
+Autentica um usuário (`ANALISTA_SUPORTE`, `LIDERANCA_TI`, `GESTOR_UNIDADE`, `ADMIN` ou `SOLICITANTE`) exclusivamente com **e-mail e senha** (validada via `BCrypt`), emitindo o JWT no cookie `HttpOnly` `nexo_access_token` (`Path=/api`, `SameSite=Lax`) e o cookie `XSRF-TOKEN` (`Path=/`, `HttpOnly=false`) para proteção CSRF nas mutações.
 
 * **Endpoint:** `POST /auth/login` (também responde em `/api/v1/auth/login`)
 * **Autenticação:** Nenhuma (Pública)
@@ -81,7 +81,15 @@ Retorna `Set-Cookie` com `nexo_access_token` (`HttpOnly`) e `XSRF-TOKEN`. O `acc
 }
 ```
 
-### 1.2. Encerrar Sessão (Logout)
+### 1.2. Usuário Autenticado (Sessão Atual)
+
+Retorna os dados do usuário associado ao cookie/JWT atual (incluindo `unidade_id` quando aplicável, como em `GESTOR_UNIDADE` e `SOLICITANTE`).
+
+* **Endpoint:** `GET /auth/me` (também responde em `/api/v1/auth/me`)
+* **Autenticação:** Bearer Token / Cookie `HttpOnly`
+* **Respostas:** `200 OK` com `UsuarioAutenticadoResponse` ou `401 Unauthorized`.
+
+### 1.3. Encerrar Sessão (Logout)
 
 Encerra o contexto de segurança da requisição atual e confirma o encerramento da sessão para que o cliente descarte o token JWT armazenado localmente.
 
@@ -103,7 +111,7 @@ Encerra o contexto de segurança da requisição atual e confirma o encerramento
 
 Colaboradores das unidades criam a própria conta com o perfil `SOLICITANTE`. A conta nasce `PENDENTE_VERIFICACAO` e só entra depois de confirmar o e-mail pelo link enviado. Os quatro endpoints abaixo são públicos (sem login e sem CSRF).
 
-**Acesso do perfil `SOLICITANTE`:** só `GET /api/v1/auth/me` e `POST /api/v1/auth/logout`. O resto da API interna exige `ANALISTA_SUPORTE`, `LIDERANCA_TI` ou `ADMIN` e responde `403` ao solicitante. O módulo do solicitante chega na HU18.
+**Acesso do perfil `SOLICITANTE`:** `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, módulo `/api/v1/solicitante/**` (Seção 18) e upload/leitura de anexos dos próprios chamados (Seção 19). O restante da API interna exige perfis operacionais/gestão e responde `403`.
 
 **Política de domínio (configurável):**
 
@@ -193,6 +201,25 @@ Recusas respondem `422`, com a mensagem em `message` e o motivo em `errors[0]`:
 #### 1.3.5. Login de Conta Pendente
 
 O `POST /auth/login` de uma conta `PENDENTE_VERIFICACAO` responde `403` com `"Confirme o seu e-mail para entrar. Se o link expirou, peça um novo na tela de verificação."` e `errors: ["CONTA_NAO_VERIFICADA"]`. A recusa só acontece depois de a senha conferir; senha errada continua `401` com a mensagem genérica.
+
+### 1.4. Recuperação e Redefinição de Senha
+
+Fluxo público para redefinição de senha via e-mail (tokens de uso único armazenados apenas como hash SHA-256 na tabela `tokens_recuperacao_senha`, `V17`).
+
+> **Status na UI:** o botão *"Esqueci minha senha"* está temporariamente desabilitado na tela de login em produção até a migração do adapter de envio de e-mail SMTP para provedor HTTP. Os endpoints permanecem ativos e testados.
+
+#### 1.4.1. Solicitar Link de Recuperação
+
+* **Endpoint:** `POST /api/v1/auth/esqueci-senha` (Pública)
+* **Request Body:** `{ "email": "usuario@lumen.local" }`
+* **Response `202 Accepted`:** retorna sempre a mesma mensagem neutra (`"Se houver uma conta ativa com este e-mail, enviamos um link para redefinir sua senha."`) para evitar enumeração de contas (`RNF-010`). Respeita intervalo mínimo de 60s entre envios e revoga links anteriores do mesmo usuário.
+
+#### 1.4.2. Redefinir Senha com Token
+
+* **Endpoint:** `POST /api/v1/auth/redefinir-senha` (Pública)
+* **Request Body:** `{ "token": "<token recebido por e-mail>", "nova_senha": "<NovaSenha#2026>" }`
+* **Response `200 OK`:** `"Senha redefinida com sucesso. Agora você já pode entrar com a nova senha."`
+* **Erros:** `400 Bad Request` (senha fora da `PoliticaSenhaForte`) · `422 Unprocessable Entity` com `errors[0]` em `TOKEN_INVALIDO`, `TOKEN_UTILIZADO`, `TOKEN_SUBSTITUIDO` ou `TOKEN_EXPIRADO`.
 
 ---
 
@@ -522,7 +549,7 @@ Lista os chamados de forma paginada, **do mais recente para o mais antigo** (`ab
 | `sem_responsavel` | `boolean` | `false` | Só chamados sem responsável (`responsavel_id IS NULL`), para triagem. |
 | `sem_prioridade` | `boolean` | `false` | Só chamados ainda sem prioridade final (aguardando triagem). |
 | `meus` | `boolean` | `false` | Só chamados do usuário autenticado. O servidor identifica o usuário pelo token; o cliente não envia o id. Junto com um `responsavel_id` de outra pessoa, o resultado é vazio. |
-| `codigo` | `string` | — | Código exato (`LUM-AAAA-NNNNNN`), sem diferenciar maiúsculas. |
+| `codigo` | `string` | — | Busca parcial e case-insensitive pelo código do chamado (`LIKE %codigo%`, ex.: `000127` ou `LUM-2026-000127`). |
 
 ### Response: `200 OK`
 
@@ -1181,14 +1208,17 @@ O detalhe atualizado do chamado (seção 5), com `status` `FECHADO`.
 
 ---
 
-## 16. Painel da Administração e Métricas de SLA (HU08)
+## 16. Painel da Administração e Métricas de SLA (HU08 e HU23)
 
 Fornece os indicadores executivos agregados da operação (sem exposição de dados clínicos ou anexos, respeitando a RN06) e dispara os alertas da Seção 9.7.
 
-* **Endpoint:** `GET /dashboard/metricas`
-* **Autenticação:** Bearer Token (apenas **Liderança de TI** — `@PreAuthorize("hasRole('LIDERANCA_TI')")`)
+* **Autenticação:** Bearer Token (**Liderança de TI** ou **Gestor de Unidade** — `@PreAuthorize("hasAnyRole('LIDERANCA_TI', 'GESTOR_UNIDADE')")`). `LIDERANCA_TI` visualiza todas as unidades (com filtro opcional por `unidade_id`); `GESTOR_UNIDADE` tem o escopo travado automaticamente na sua própria unidade.
 
-### Query Parameters
+### 16.1. Métricas Consolidadas e Alertas (`GET /dashboard/metricas`)
+
+* **Endpoint:** `GET /dashboard/metricas`
+
+#### Query Parameters
 
 | Parâmetro | Tipo | Obrigatório | Descrição |
 | :--- | :--- | :---: | :--- |
@@ -1196,9 +1226,24 @@ Fornece os indicadores executivos agregados da operação (sem exposição de da
 | `fim` | `date-time` (UTC) | Não | Fim da janela analisada. Padrão: instante atual (`now`). |
 | `unidade_id` | `uuid` | Não | Filtra KPIs, SLA por prioridade, recorrências, terceiros, categorias e equipamentos por unidade. O comparativo `chamados_por_unidade` mantém todas as unidades ativas. |
 
+### 16.2. Resumo de KPIs e SLA (`GET /dashboard/resumo`) — HU23
+
+* **Endpoint:** `GET /dashboard/resumo`
+* **Query Parameters:** `inicio`, `fim`, `unidade_id`, `categoria_id` (todos opcionais).
+
+### 16.3. Série de Volume para Gráfico de Barras (`GET /dashboard/volume-barras`) — HU23
+
+* **Endpoint:** `GET /dashboard/volume-barras`
+* **Query Parameters:** `inicio`, `fim`, `unidade_id`, `categoria_id`, `agrupamento` (`DIARIO` padrão, `SEMANAL`, `MENSAL`, `UNIDADE`, `CATEGORIA`).
+
+### 16.4. Distribuição de Prioridades Ativas (`GET /dashboard/distribuicao-prioridades`) — HU23
+
+* **Endpoint:** `GET /dashboard/distribuicao-prioridades`
+* **Query Parameters:** `inicio`, `fim`, `unidade_id`, `categoria_id`. Retorna P1, P2, P3 e Sem Prioridade em valores absolutos e percentuais.
+
 ### Regras de Cálculo (Seção 9.7 e SLA)
 
-* Segregação de dados: considera estritamente registros cujo `origem_dado` coincide com `nexo.origem-dado` (`REAL` em produção, `TESTE` em desenvolvimento).
+* Segregação de dados: considera estritamente registros cujo `origem_dado` coincide com `nexo.origem-dado` (`REAL` em produção, `SIMULADO` em `demo`, `TESTE` em desenvolvimento).
 * **TR (Tempo de Resolução líquido) e P90:** desconta o tempo em que o chamado permaneceu em `AGUARDANDO` com `motivo_espera = SOLICITANTE` (considerando na janela `LEAD()` apenas eventos que alteram o estado do relógio de SLA); esperas por `FORNECEDOR` (RN07) ou `PECA_EQUIPAMENTO` continuam contando no SLA. Expõe mediana (`P50`), média e percentil 90 (`P90`).
 * **Métricas M01–M12 consolidadas:** `M01` (rastreabilidade), `M02` (`chamados_por_responsavel` em aberto + P1), `M03` (TT, TPR, TR, P90), `M04` (SLA geral e P1/P2/P3), `M05` (`tempo_em_terceiros`), `M06` (taxa de reabertura), `M07` (taxa e volume de chamados mesclados/duplicados), `M08` (divergência de prioridade), `M11` (tempo médio de registro) e `M12` (incidentes de privacidade).
 * **Metas de referência por prioridade:** `ALTA` (P1) ≤ 2h (`7200s`), `MEDIA` (P2) ≤ 8h (`28800s`), `BAIXA` (P3) ≤ 24h (`86400s`).
@@ -1212,5 +1257,54 @@ Fornece os indicadores executivos agregados da operação (sem exposição de da
 | Caso | Status | Descrição |
 | :--- | :---: | :--- |
 | `inicio` posterior a `fim` | `400` | `"A data inicial do filtro não pode ser posterior à data final."` |
-| Perfil diferente de Liderança de TI | `403` | `"Acesso negado para o perfil do usuário."` |
+| Perfil sem permissão | `403` | `"Acesso negado para o perfil do usuário."` |
 | Sem token | `401` | — |
+
+---
+
+## 17. Gestão de Gestores de Unidade (HU23)
+
+Endpoints exclusivos da **Liderança de TI** (`@PreAuthorize("hasRole('LIDERANCA_TI')")`) para gerenciar usuários com perfil `GESTOR_UNIDADE` vinculados a uma unidade ativa.
+
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/gestores-unidade?ativo=true\|false` | Lista gestores de unidade cadastrados |
+| `POST` | `/api/v1/gestores-unidade` | Cadastra gestor vinculado a uma unidade ativa e retorna senha temporária (`201 Created`) |
+| `PUT` | `/api/v1/gestores-unidade/{id}` | Atualiza dados e unidade vinculada do gestor |
+| `PATCH` | `/api/v1/gestores-unidade/{id}/desativar` | Desativa o gestor |
+| `PATCH` | `/api/v1/gestores-unidade/{id}/reativar` | Reativa o gestor |
+
+---
+
+## 18. Portal do Solicitante (HU18)
+
+Endpoints exclusivos do perfil **`SOLICITANTE`** (`@PreAuthorize("hasRole('SOLICITANTE')")`). Todas as consultas de detalhe aplicam proteção anti-IDOR (retornando `404` se o chamado não pertencer ao solicitante autenticado) e filtram apenas mensagens públicas (`interna = false`).
+
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/solicitante/opcoes` | Retorna unidades, categorias e sistemas ativos para o formulário de abertura |
+| `GET` | `/api/v1/solicitante/chamados?page=0&size=20` | Lista paginada dos chamados do solicitante autenticado |
+| `POST` | `/api/v1/solicitante/chamados` | Abre um novo chamado via Portal Web (`canal = PORTAL`, `201 Created`) |
+| `GET` | `/api/v1/solicitante/chamados/{id}` | Consulta detalhe higienizado do chamado do solicitante |
+| `GET` | `/api/v1/solicitante/chamados/{id}/mensagens` | Lista mensagens públicas da conversa do chamado |
+| `POST` | `/api/v1/solicitante/chamados/{id}/mensagens` | Envia mensagem na thread (destrava `AGUARDANDO/SOLICITANTE` ou reabre `RESOLVIDO`, `201 Created`) |
+| `POST` | `/api/v1/solicitante/chamados/{id}/confirmar-resolucao` | Confirma a resolução quando `RESOLVIDO`, movendo o chamado para `FECHADO` (`RN20`) |
+
+---
+
+## 19. Anexos de Chamados (HU21 / RN01 / RN06)
+
+Upload seguro com validação de **Magic Bytes**, limite de **5 MB por arquivo** e até **5 anexos por chamado**, com trilha de auditoria imutável (`ANEXO_VISUALIZADO`) ao baixar o conteúdo binário.
+
+| Método | Endpoint | Perfis Permitidos | Descrição |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/chamados/{chamadoId}/anexos` (`multipart/form-data`, campo `arquivo`) | `ANALISTA_SUPORTE`, `ADMIN`, `SOLICITANTE` | Envia foto ou documento ao chamado (`201 Created`) |
+| `GET` | `/api/v1/chamados/{chamadoId}/anexos` | `ANALISTA_SUPORTE`, `LIDERANCA_TI`, `ADMIN`, `SOLICITANTE`, `GESTOR_UNIDADE` | Lista metadados dos anexos sem expor conteúdo binário |
+| `GET` | `/api/v1/anexos/{id}/conteudo` | `ANALISTA_SUPORTE`, `SOLICITANTE` | Retorna o conteúdo binário com `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` e grava evento `ANEXO_VISUALIZADO` (`RN06` / `M12`) |
+
+---
+
+## 20. Health Check
+
+* **Endpoint:** `GET /health` (Pública, fora do prefixo `/api/v1`)
+* **Response `200 OK`:** confirma disponibilidade da API para monitoramento do Render/Docker.

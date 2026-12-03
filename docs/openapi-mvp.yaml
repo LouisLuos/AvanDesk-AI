@@ -1,8 +1,8 @@
 openapi: 3.0.0
 info:
   title: Nexo MVP API (Rede Lúmen Diagnósticos)
-  version: 1.0.0
-  description: API RESTful do MVP da plataforma Nexo para gerenciamento de chamados de TI e atendimento ambulatorial da Rede Lúmen Diagnósticos.
+  version: 1.2.1
+  description: API RESTful da plataforma Nexo para gerenciamento de chamados de TI e atendimento ambulatorial da Rede Lúmen Diagnósticos.
 servers:
   - url: /api/v1
     description: Servidor Local (API v1)
@@ -1384,7 +1384,7 @@ paths:
         - in: query
           name: codigo
           required: false
-          description: Código exato do chamado (LUM-AAAA-NNNNNN), sem diferenciar maiúsculas.
+          description: Busca parcial e case-insensitive pelo código do chamado (ex.: 000162 ou LUM-2026-000162).
           schema:
             type: string
             example: LUM-2026-000162
@@ -2419,8 +2419,318 @@ paths:
         '401':
           description: Token ausente ou inválido
         '403':
-          description: Perfil diferente de Liderança de TI
+          description: Perfil sem permissão (exige LIDERANCA_TI ou GESTOR_UNIDADE)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseError'
+  /auth/me:
+    get:
+      summary: Retorna os dados do usuário autenticado na sessão atual
+      tags:
+        - Autenticação
+      responses:
+        '200':
+          description: Usuário autenticado recuperado com sucesso
+        '401':
+          description: Sessão ausente ou expirada
+  /auth/esqueci-senha:
+    post:
+      summary: Solicita o envio do link de recuperação de senha
+      description: Público. Sempre responde 202 com mensagem neutra para evitar enumeração de contas.
+      tags:
+        - Autenticação
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Solicitação aceita
+        '400':
+          description: E-mail inválido
+  /auth/redefinir-senha:
+    post:
+      summary: Redefine a senha usando o token de uso único enviado por e-mail
+      tags:
+        - Autenticação
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, nova_senha]
+              properties:
+                token:
+                  type: string
+                nova_senha:
+                  type: string
+      responses:
+        '200':
+          description: Senha redefinida com sucesso
+        '400':
+          description: Senha não atende à política de senha forte
+        '422':
+          description: Token inválido, utilizado, substituído ou expirado
+  /dashboard/resumo:
+    get:
+      summary: Resumo de KPIs e SLA para Liderança e Gestor de Unidade (HU23)
+      tags:
+        - Dashboard
+      parameters:
+        - in: query
+          name: inicio
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          schema: { type: string, format: date-time }
+        - in: query
+          name: unidade_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: categoria_id
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Resumo recuperado com sucesso
+        '401':
+          description: Token ausente ou inválido
+        '403':
+          description: Acesso negado
+  /dashboard/volume-barras:
+    get:
+      summary: Série de volume e incidência para gráfico de barras (HU23)
+      tags:
+        - Dashboard
+      parameters:
+        - in: query
+          name: inicio
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          schema: { type: string, format: date-time }
+        - in: query
+          name: unidade_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: categoria_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: agrupamento
+          schema:
+            type: string
+            enum: [DIARIO, SEMANAL, MENSAL, UNIDADE, CATEGORIA]
+            default: DIARIO
+      responses:
+        '200':
+          description: Volume recuperado com sucesso
+  /dashboard/distribuicao-prioridades:
+    get:
+      summary: Distribuição de prioridades ativas para gráfico de rosca (HU23)
+      tags:
+        - Dashboard
+      parameters:
+        - in: query
+          name: inicio
+          schema: { type: string, format: date-time }
+        - in: query
+          name: fim
+          schema: { type: string, format: date-time }
+        - in: query
+          name: unidade_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: categoria_id
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Distribuição recuperada com sucesso
+  /gestores-unidade:
+    get:
+      summary: Lista os gestores de unidade cadastrados (HU23)
+      tags:
+        - Gestores de Unidade
+      parameters:
+        - in: query
+          name: ativo
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Gestores recuperados com sucesso
+    post:
+      summary: Cadastra um gestor de unidade vinculado a uma unidade ativa (HU23)
+      tags:
+        - Gestores de Unidade
+      responses:
+        '201':
+          description: Gestor cadastrado com sucesso
+  /gestores-unidade/{id}:
+    put:
+      summary: Edita dados e unidade vinculada de um gestor de unidade (HU23)
+      tags:
+        - Gestores de Unidade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Gestor atualizado com sucesso
+  /gestores-unidade/{id}/desativar:
+    patch:
+      summary: Desativa um gestor de unidade
+      tags:
+        - Gestores de Unidade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Gestor desativado com sucesso
+  /gestores-unidade/{id}/reativar:
+    patch:
+      summary: Reativa um gestor de unidade
+      tags:
+        - Gestores de Unidade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Gestor reativado com sucesso
+  /solicitante/opcoes:
+    get:
+      summary: Lista unidades, categorias e sistemas ativos para o portal do solicitante (HU18)
+      tags:
+        - Portal do Solicitante
+      responses:
+        '200':
+          description: Opções carregadas com sucesso
+  /solicitante/chamados:
+    get:
+      summary: Lista paginada dos chamados do solicitante autenticado (HU18)
+      tags:
+        - Portal do Solicitante
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Chamados recuperados com sucesso
+    post:
+      summary: Abre um novo chamado via Portal Web (HU18)
+      tags:
+        - Portal do Solicitante
+      responses:
+        '201':
+          description: Chamado aberto com sucesso
+  /solicitante/chamados/{id}:
+    get:
+      summary: Consulta detalhe higienizado de um chamado do solicitante (404 anti-IDOR)
+      tags:
+        - Portal do Solicitante
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chamado recuperado com sucesso
+        '404':
+          description: Chamado não encontrado ou pertencente a outro solicitante
+  /solicitante/chamados/{id}/mensagens:
+    get:
+      summary: Lista mensagens públicas da conversa do chamado (HU18)
+      tags:
+        - Portal do Solicitante
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Mensagens recuperadas com sucesso
+    post:
+      summary: Envia mensagem do solicitante na thread (HU18)
+      tags:
+        - Portal do Solicitante
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Mensagem enviada com sucesso
+  /solicitante/chamados/{id}/confirmar-resolucao:
+    post:
+      summary: Confirma a resolução de chamado RESOLVIDO, movendo para FECHADO (RN20)
+      tags:
+        - Portal do Solicitante
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Solução confirmada e chamado fechado
+  /chamados/{chamadoId}/anexos:
+    post:
+      summary: Anexa foto ou documento ao chamado (Magic Bytes, máx 5 MB / 5 anexos)
+      tags:
+        - Anexos
+      parameters:
+        - in: path
+          name: chamadoId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Anexo enviado com sucesso
+    get:
+      summary: Lista metadados dos anexos de um chamado
+      tags:
+        - Anexos
+      parameters:
+        - in: path
+          name: chamadoId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Anexos listados com sucesso
+  /anexos/{id}/conteudo:
+    get:
+      summary: Baixa/visualiza conteúdo binário do anexo gravando evento ANEXO_VISUALIZADO (RN06/M12)
+      tags:
+        - Anexos
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Conteúdo binário do anexo

@@ -69,7 +69,7 @@ export class Login {
   }
 
   protected esqueceuSenha(): void {
-    this.router.navigate(['/esqueci-senha']);
+    this.toast.info('Recuperação de senha por e-mail temporariamente indisponível. Fale com a Liderança de TI.');
   }
 
   protected invalido(campo: 'usuario' | 'senha'): boolean {
