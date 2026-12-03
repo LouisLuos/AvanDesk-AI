@@ -20,7 +20,7 @@ export class EsqueciSenha {
   protected readonly erros = signal<string[]>([]);
 
   protected readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.maxLength(254)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
   });
 
   protected enviar(): void {

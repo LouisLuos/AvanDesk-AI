@@ -24,7 +24,6 @@ public class RecuperacaoSenhaService {
 
     static final Duration VALIDADE_TOKEN = Duration.ofHours(1);
     static final Duration INTERVALO_REENVIO = Duration.ofSeconds(60);
-    private static final String DOMINIO_PADRAO = "@lumen.local";
 
     private final TokenRecuperacaoSenhaRepository tokenRepository;
     private final UsuarioRepository usuarioRepository;
@@ -32,8 +31,8 @@ public class RecuperacaoSenhaService {
     private final ApplicationEventPublisher publicadorDeEventos;
 
     @Transactional
-    public void solicitar(String usuarioOuEmail) {
-        String emailNormalizado = normalizarUsuarioOuEmail(usuarioOuEmail);
+    public void solicitar(String email) {
+        String emailNormalizado = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (emailNormalizado.isEmpty()) {
             return;
         }
@@ -95,16 +94,5 @@ public class RecuperacaoSenhaService {
         return tokenRepository.findFirstByUsuarioIdOrderByCriadoEmDesc(usuario.getId())
             .map(ultimo -> !ultimo.getCriadoEm().plus(INTERVALO_REENVIO).isAfter(Instant.now()))
             .orElse(true);
-    }
-
-    static String normalizarUsuarioOuEmail(String valor) {
-        if (valor == null) {
-            return "";
-        }
-        String limpo = valor.trim().toLowerCase(Locale.ROOT);
-        if (limpo.isEmpty()) {
-            return "";
-        }
-        return limpo.contains("@") ? limpo : limpo + DOMINIO_PADRAO;
     }
 }
