@@ -41,7 +41,7 @@
           Entrar na plataforma
         </h2>
         <p class="mt-1.5 text-xs text-[#6b7280] sm:text-sm">
-          Use seu usuário corporativo da Rede Lúmen.
+          Entre com seu e-mail e senha cadastrados.
         </p>
       </header>
 
@@ -56,22 +56,22 @@
       }
 
       <form [formGroup]="form" (ngSubmit)="entrar()" novalidate class="flex flex-col gap-4">
-        <!-- Campo Usuário -->
+        <!-- Campo E-mail -->
         <div>
           <label for="usuario" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
-            Usuário <span class="text-[#dc2626]">*</span>
+            E-mail <span class="text-[#dc2626]">*</span>
           </label>
           <input
             id="usuario"
-            type="text"
+            type="email"
             formControlName="usuario"
-            placeholder="nome.sobrenome ou seu e-mail"
-            autocomplete="username"
+            placeholder="seu.email@lumen.local"
+            autocomplete="email"
             class="h-10 w-full rounded-md border border-[#e2e5ec] bg-white px-3 text-xs text-[#14161b] placeholder:text-[#9aa2b1] outline-none transition focus:border-[#2d5bff] focus:ring-2 focus:ring-[#e8edff]"
             [class.border-[#dc2626]]="invalido('usuario')"
           />
           @if (invalido('usuario')) {
-            <p class="mt-1 text-[11px] font-medium text-[#dc2626]">Informe seu usuário corporativo ou e-mail.</p>
+            <p class="mt-1 text-[11px] font-medium text-[#dc2626]">Informe seu e-mail.</p>
           }
         </div>
 

@@ -62,7 +62,7 @@ class RecuperacaoSenhaServiceTest {
         when(tokenRepository.findFirstByUsuarioIdOrderByCriadoEmDesc(usuarioAtivo.getId())).thenReturn(Optional.of(anterior));
         when(tokenRepository.abertosDoUsuario(usuarioAtivo.getId())).thenReturn(List.of(anterior));
 
-        service.solicitar("  Ana.Souza ");
+        service.solicitar("  Ana.Souza@lumen.local ");
 
         assertThat(anterior.revogado()).isTrue();
         verify(tokenRepository).save(any(TokenRecuperacaoSenha.class));
