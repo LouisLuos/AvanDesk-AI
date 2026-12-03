@@ -114,6 +114,34 @@ export class AuthService {
       .subscribe();
   }
 
+  /** Solicita o envio do link de recuperação de senha (resposta neutra anti-enumeração). */
+  solicitarRecuperacaoSenha(email: string): Observable<string> {
+    return this.http
+      .post<ApiResponse<void>>(`${this.baseUrl}/auth/esqueci-senha`, { email: email.trim() })
+      .pipe(
+        map(
+          (res) =>
+            res.message ??
+            'Se houver uma conta ativa com este e-mail, enviamos um link para redefinir sua senha.',
+        ),
+      );
+  }
+
+  /** Redefine a senha utilizando o token recebido por e-mail. */
+  redefinirSenha(token: string, novaSenha: string): Observable<string> {
+    return this.http
+      .post<ApiResponse<void>>(`${this.baseUrl}/auth/redefinir-senha`, {
+        token: token.trim(),
+        nova_senha: novaSenha,
+      })
+      .pipe(
+        map(
+          (res) =>
+            res.message ?? 'Senha redefinida com sucesso. Agora você já pode entrar com a nova senha.',
+        ),
+      );
+  }
+
   /** Limpa o estado em memória e quaisquer resíduos legados no storage sem chamar o servidor. */
   limparSessaoLocal(): void {
     this.limparStorageLegado();

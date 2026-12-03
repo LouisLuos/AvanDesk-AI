@@ -1,0 +1,112 @@
+<div class="grid min-h-screen w-full lg:grid-cols-2">
+  <!-- Coluna Esquerda: Branding -->
+  <aside
+    class="relative hidden flex-col justify-between overflow-hidden p-8 sm:p-12 lg:flex lg:p-16"
+    style="background: radial-gradient(circle at 10% 40%, rgba(255, 106, 61, 0.95) 0%, rgba(255, 106, 61, 0.4) 30%, transparent 60%), radial-gradient(circle at 85% 15%, rgba(37, 99, 235, 0.95) 0%, rgba(30, 63, 204, 0.5) 35%, transparent 65%), linear-gradient(145deg, #18223c 0%, #0a0d14 100%);"
+    aria-label="Apresentação da plataforma Nexo"
+  >
+    <div>
+      <img src="/nexo.svg" alt="Nexo" class="h-8 w-auto brightness-0 invert" />
+    </div>
+
+    <div class="my-auto max-w-lg py-12">
+      <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl leading-[1.15]">
+        Recupere o acesso<br />com segurança.
+      </h1>
+      <p class="mt-5 text-sm sm:text-base leading-relaxed text-white/85">
+        Enviamos um link temporário de uso único para você definir uma nova senha forte na plataforma Nexo.
+      </p>
+    </div>
+
+    <div>
+      <p class="text-xs font-medium text-white/60">
+        Rede Lúmen Diagnósticos · Suporte técnico
+      </p>
+    </div>
+  </aside>
+
+  <!-- Coluna Direita: Formulário -->
+  <main class="flex flex-col justify-center bg-white px-6 py-12 sm:px-12 lg:px-16 xl:px-24">
+    <div class="mx-auto w-full max-w-sm">
+      <div class="mb-8 lg:hidden">
+        <img src="/nexo.svg" alt="Nexo" class="h-7 w-auto" />
+      </div>
+
+      <header class="mb-8">
+        <h2 class="text-2xl font-bold tracking-tight text-[#14161b] sm:text-[28px]">
+          Esqueci minha senha
+        </h2>
+        <p class="mt-1.5 text-xs text-[#6b7280] sm:text-sm">
+          Informe seu usuário corporativo ou e-mail cadastrado para receber o link de redefinição.
+        </p>
+      </header>
+
+      @if (mensagemSucesso(); as mensagem) {
+        <div
+          id="aviso-recuperacao-enviada"
+          role="status"
+          class="mb-6 rounded-lg border border-[#22c55e]/30 bg-[#22c55e]/10 p-4 text-xs leading-relaxed text-[#14532d]"
+        >
+          <p class="font-semibold text-[#15803d]">Solicitação recebida</p>
+          <p class="mt-1">{{ mensagem }}</p>
+          <p class="mt-2 text-[11px] text-[#363b47]">
+            Verifique sua caixa de entrada e a pasta de spam. O link vale por 1 hora.
+          </p>
+        </div>
+
+        <a
+          routerLink="/login"
+          id="link-voltar-login-sucesso"
+          class="inline-flex h-10 w-full items-center justify-center rounded-md bg-[#2d5bff] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1e3fcc]"
+        >
+          Voltar para o login
+        </a>
+      } @else {
+        @if (erros().length) {
+          <div class="mb-5 rounded-lg border border-[#e5484d]/30 bg-[#e5484d]/10 p-3.5 text-xs text-[#e5484d]" role="alert">
+            <ul class="list-inside list-disc space-y-1">
+              @for (erro of erros(); track erro) {
+                <li>{{ erro }}</li>
+              }
+            </ul>
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="enviar()" novalidate class="flex flex-col gap-4">
+          <div>
+            <label for="email-recuperacao" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+              Usuário ou e-mail <span class="text-[#dc2626]">*</span>
+            </label>
+            <input
+              id="email-recuperacao"
+              type="text"
+              formControlName="email"
+              placeholder="nome.sobrenome ou seu e-mail"
+              autocomplete="email"
+              class="h-10 w-full rounded-md border border-[#e2e5ec] bg-white px-3 text-xs text-[#14161b] placeholder:text-[#9aa2b1] outline-none transition focus:border-[#2d5bff] focus:ring-2 focus:ring-[#e8edff]"
+              [class.border-[#dc2626]]="invalido()"
+            />
+            @if (invalido()) {
+              <p class="mt-1 text-[11px] font-medium text-[#dc2626]">Informe seu usuário corporativo ou e-mail.</p>
+            }
+          </div>
+
+          <button
+            type="submit"
+            id="btn-enviar-recuperacao"
+            [disabled]="carregando()"
+            class="mt-2 inline-flex h-10 w-full items-center justify-center rounded-md bg-[#2d5bff] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1e3fcc] focus:outline-none focus:ring-2 focus:ring-[#2d5bff] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ carregando() ? 'Enviando...' : 'Enviar link de redefinição' }}
+          </button>
+        </form>
+
+        <footer class="mt-8 text-center">
+          <a routerLink="/login" id="link-voltar-login" class="text-xs font-semibold text-[#2d5bff] hover:underline">
+            Voltar para o login
+          </a>
+        </footer>
+      }
+    </div>
+  </main>
+</div>

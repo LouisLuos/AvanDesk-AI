@@ -69,7 +69,7 @@ export class Login {
   }
 
   protected esqueceuSenha(): void {
-    this.toast.info('Para redefinir sua senha, entre em contato com a Liderança de TI.');
+    this.router.navigate(['/esqueci-senha']);
   }
 
   protected invalido(campo: 'usuario' | 'senha'): boolean {

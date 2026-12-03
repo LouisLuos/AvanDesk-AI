@@ -51,7 +51,9 @@ public class SecurityConfig {
         "/api/v1/auth/registrar",
         "/api/v1/auth/unidades",
         "/api/v1/auth/verificar-email",
-        "/api/v1/auth/reenviar-verificacao");
+        "/api/v1/auth/reenviar-verificacao",
+        "/api/v1/auth/esqueci-senha",
+        "/api/v1/auth/redefinir-senha");
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 

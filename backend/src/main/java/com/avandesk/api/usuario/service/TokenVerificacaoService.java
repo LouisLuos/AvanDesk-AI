@@ -41,7 +41,7 @@ public class TokenVerificacaoService {
         return expiraEm;
     }
 
-    static String novoToken() {
+    public static String novoToken() {
         byte[] bytes = new byte[BYTES_DO_TOKEN];
         ALEATORIO.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
