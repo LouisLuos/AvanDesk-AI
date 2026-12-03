@@ -4,7 +4,7 @@ import { MODO_SIMULADO } from '../../core/config/modo-simulado';
 import {
   PERFIS_ADMINISTRACAO,
   PERFIS_EQUIPE,
-  PERFIS_PAINEL_METRICAS,
+  PERFIL_GESTOR_UNIDADE,
 } from '../../core/config/perfis';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -43,11 +43,11 @@ export class MainLayout {
   protected readonly menu = computed(() => {
     const perfil = this.authService.usuario()?.perfil;
     const veFila = this.modoSimulado || (!!perfil && PERFIS_EQUIPE.includes(perfil));
-    const veMetricas = this.modoSimulado || (!!perfil && PERFIS_PAINEL_METRICAS.includes(perfil));
+    const vePainelUnidade = !this.modoSimulado && perfil === PERFIL_GESTOR_UNIDADE;
     const veAdministracao = this.modoSimulado || (!!perfil && PERFIS_ADMINISTRACAO.includes(perfil));
     return [
       ...(veFila ? [{ rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' }] : []),
-      ...(veMetricas ? [{ rotulo: 'Métricas & SLA', rota: '/dashboard', id: 'nav-metricas-sla' }] : []),
+      ...(vePainelUnidade ? [{ rotulo: 'Painel da Unidade', rota: '/admin/painel', id: 'nav-painel-unidade' }] : []),
       ...(veAdministracao ? [{ rotulo: 'Administração', rota: '/admin', id: 'nav-administracao' }] : []),
     ];
   });

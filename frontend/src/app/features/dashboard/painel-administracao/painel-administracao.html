@@ -3,22 +3,28 @@
   <header class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
     <div>
       <h1 id="titulo-painel" class="text-2xl font-bold tracking-tight text-[#14161b] sm:text-[28px]">
-        Painel da Administração
+        {{ ehGestorUnidade() ? 'Painel da Unidade' : 'Painel da Administração' }}
       </h1>
       <p class="mt-1 text-xs text-[#6b7280]">
-        Acesso somente leitura. Indicadores agregados, sem dados clínicos.
+        @if (ehGestorUnidade()) {
+          Indicadores exclusivos da unidade{{ nomeUnidadeGestor() ? ': ' + nomeUnidadeGestor() : '' }}. Acesso somente leitura, sem dados clínicos.
+        } @else {
+          Acesso somente leitura. Indicadores agregados, sem dados clínicos.
+        }
       </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <app-custom-dropdown
-        id="filtro-unidade"
-        rotulo="Unidade"
-        [opcaoPadrao]="{ valor: '', rotulo: 'Todas as unidades' }"
-        [opcoes]="opcoesUnidades()"
-        [valor]="unidadeSelecionada()"
-        (valorChange)="alterarUnidade($event)"
-      />
+      @if (!ehGestorUnidade()) {
+        <app-custom-dropdown
+          id="filtro-unidade"
+          rotulo="Unidade"
+          [opcaoPadrao]="{ valor: '', rotulo: 'Todas as unidades' }"
+          [opcoes]="opcoesUnidades()"
+          [valor]="unidadeSelecionada()"
+          (valorChange)="alterarUnidade($event)"
+        />
+      }
 
       <app-custom-dropdown
         id="filtro-periodo"
@@ -251,6 +257,7 @@
 
     <!-- Linha 2: Chamados por unidade (2/3) + SLA por prioridade (1/3) -->
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      @if (!ehGestorUnidade()) {
       <section
         id="card-chamados-unidade"
         class="rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs lg:col-span-2"
@@ -327,10 +334,12 @@
           </div>
         }
       </section>
+      }
 
       <section
         id="card-sla-prioridade"
         class="flex flex-col justify-between rounded-xl border border-[#e2e5ec] bg-white p-5 shadow-xs"
+        [class.lg:col-span-3]="ehGestorUnidade()"
         aria-labelledby="titulo-sla-prioridade"
       >
         <div>

@@ -4,7 +4,7 @@ import {
   PERFIS_ADMINISTRACAO,
   PERFIS_AREA_INTERNA,
   PERFIS_EQUIPE,
-  PERFIS_PAINEL_METRICAS,
+  PERFIS_PAINEL_ADMIN,
 } from './core/config/perfis';
 import { authGuard } from './core/guards/auth.guard';
 import { perfilGuard } from './core/guards/perfil.guard';
@@ -95,17 +95,8 @@ export const routes: Routes = [
           import('./features/chamados/detalhe-chamado/detalhe-chamado').then((m) => m.DetalheChamado),
       },
       {
-        path: 'dashboard',
-        canActivate: [perfilGuard(PERFIS_PAINEL_METRICAS)],
-        title: 'Métricas e SLA | Nexo',
-        loadComponent: () =>
-          import('./features/dashboard/painel-metricas/painel-metricas').then(
-            (m) => m.PainelMetricas,
-          ),
-      },
-      {
         path: 'admin',
-        canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
+        canActivate: [perfilGuard(PERFIS_PAINEL_ADMIN)],
         children: [
           {
             // Abas da administração, no outlet de largura total do MainLayout.
@@ -124,12 +115,14 @@ export const routes: Routes = [
           },
           {
             path: 'unidades',
+            canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
             title: 'Unidades | Nexo',
             loadComponent: () =>
               import('./features/admin/unidades/unidades').then((m) => m.Unidades),
           },
           {
             path: 'analistas',
+            canActivate: [perfilGuard(PERFIS_ADMINISTRACAO)],
             title: 'Analistas | Nexo',
             loadComponent: () =>
               import('./features/admin/analistas/analistas').then((m) => m.Analistas),

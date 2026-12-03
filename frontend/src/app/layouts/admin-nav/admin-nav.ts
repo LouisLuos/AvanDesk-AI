@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { PERFIL_GESTOR_UNIDADE } from '../../core/config/perfis';
+import { AuthService } from '../../core/services/auth.service';
 
 interface AbaAdmin {
   rotulo: string;
@@ -17,6 +19,7 @@ interface AbaAdmin {
   imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (exibirAbas()) {
     <!-- A linha inferior é uma sombra interna: com border + -mb-px o overflow-x-auto ganharia rolagem vertical. -->
     <nav class="bg-white shadow-[inset_0_-1px_0_#e2e5ec]" aria-label="Administração">
       <div class="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
@@ -45,9 +48,16 @@ interface AbaAdmin {
         }
       </div>
     </nav>
+    }
   `,
 })
 export class AdminNav {
+  private readonly authService = inject(AuthService);
+
+  protected readonly exibirAbas = computed(
+    () => this.authService.usuario()?.perfil !== PERFIL_GESTOR_UNIDADE,
+  );
+
   protected readonly abas: ReadonlyArray<AbaAdmin> = [
     { rotulo: 'Painel da Administração', id: 'aba-painel', rota: '/admin/painel' },
     { rotulo: 'Unidades', id: 'aba-unidades', rota: '/admin/unidades' },
