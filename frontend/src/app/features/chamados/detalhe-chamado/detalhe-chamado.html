@@ -84,8 +84,26 @@
         </p>
       </div>
 
-      <!-- Barra de Ações (HU12 e Planejadas) -->
+      <!-- Barra de Ações (HU12 / HU19 / HU20) -->
       <div class="flex flex-wrap items-center gap-2">
+        @if (ehGestorUnidade()) {
+          @if (!chamadoEncerrado()) {
+            <button
+              type="button"
+              id="btn-reatribuir-analista"
+              [disabled]="salvando()"
+              (click)="abrirModalReatribuicaoGestor()"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5bff] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1e3fcc] disabled:opacity-50 cursor-pointer"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <polyline points="16 11 18 13 22 9" />
+              </svg>
+              {{ item.responsavel ? 'Reatribuir analista' : 'Atribuir analista' }}
+            </button>
+          }
+        } @else {
         <!-- Ação HU12: Assumir Atendimento -->
         @if (!chamadoEncerrado() && !ehResponsavelAtual()) {
           <button
@@ -228,6 +246,7 @@
             </svg>
             Encerrar chamado
           </button>
+        }
         }
       </div>
     </header>
@@ -2227,26 +2246,53 @@
             </button>
           </div>
 
-          <div class="mt-4 space-y-2">
-            <label for="input-justificativa-reatribuicao" class="block text-xs font-semibold text-[#363b47]">
-              Justificativa <span class="text-[#dc2626]">*</span>
-            </label>
-            <textarea
-              id="input-justificativa-reatribuicao"
-              rows="4"
-              [value]="justificativaReatribuicao()"
-              (input)="justificativaReatribuicao.set($any($event.target).value)"
-              placeholder="Ex.: Analista atual entrou em férias / escalação técnica para atendimento imediato."
-              class="w-full rounded-lg border border-[#e2e5ec] bg-white px-3 py-2 text-xs text-[#14161b] placeholder:text-[#9aa2b1] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
-            ></textarea>
-            <div class="flex items-center justify-between text-[11px]">
-              <span [class]="justificativaReatribuicaoValida() ? 'text-[#15803d]' : 'text-[#6b7280]'">
-                Mínimo de 15 caracteres
-              </span>
-              <span class="tabular-nums text-[#6b7280]">
-                {{ justificativaReatribuicao().trim().length }}/15
-              </span>
-            </div>
+          <div class="mt-4 space-y-3">
+            @if (ehGestorUnidade()) {
+              <div class="space-y-1.5">
+                <label for="select-analista-reatribuicao" class="block text-xs font-semibold text-[#363b47]">
+                  Analista de destino <span class="text-[#dc2626]">*</span>
+                </label>
+                @if (carregandoAnalistas()) {
+                  <p class="text-xs text-[#6b7280]">Carregando analistas ativos...</p>
+                } @else {
+                  <select
+                    id="select-analista-reatribuicao"
+                    [value]="analistaDestinoId()"
+                    (change)="analistaDestinoId.set($any($event.target).value)"
+                    class="w-full rounded-lg border border-[#e2e5ec] bg-white px-3 py-2 text-xs text-[#14161b] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+                  >
+                    <option value="">Selecione um analista</option>
+                    @for (analista of analistasDisponiveis(); track analista.id) {
+                      <option [value]="analista.id">{{ analista.nome }} ({{ analista.email }})</option>
+                    }
+                  </select>
+                }
+              </div>
+            }
+
+            @if (exigeJustificativaReatribuicao()) {
+              <div class="space-y-2">
+                <label for="input-justificativa-reatribuicao" class="block text-xs font-semibold text-[#363b47]">
+                  Justificativa <span class="text-[#dc2626]">*</span>
+                </label>
+                <textarea
+                  id="input-justificativa-reatribuicao"
+                  rows="4"
+                  [value]="justificativaReatribuicao()"
+                  (input)="justificativaReatribuicao.set($any($event.target).value)"
+                  placeholder="Ex.: Analista atual entrou em férias / escalação técnica para atendimento imediato."
+                  class="w-full rounded-lg border border-[#e2e5ec] bg-white px-3 py-2 text-xs text-[#14161b] placeholder:text-[#9aa2b1] focus:border-[#2d5bff] focus:outline-none focus:ring-1 focus:ring-[#2d5bff]"
+                ></textarea>
+                <div class="flex items-center justify-between text-[11px]">
+                  <span [class]="justificativaReatribuicaoValida() ? 'text-[#15803d]' : 'text-[#6b7280]'">
+                    Mínimo de 15 caracteres
+                  </span>
+                  <span class="tabular-nums text-[#6b7280]">
+                    {{ justificativaReatribuicao().trim().length }}/15
+                  </span>
+                </div>
+              </div>
+            }
           </div>
 
           <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#f1f3f8] pt-4">
@@ -2261,7 +2307,7 @@
             <button
               type="button"
               id="btn-confirmar-reatribuicao"
-              [disabled]="salvando() || !justificativaReatribuicaoValida()"
+              [disabled]="salvando() || !podeConfirmarReatribuicao()"
               (click)="confirmarReatribuicao()"
               class="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5bff] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1e3fcc] disabled:opacity-50 cursor-pointer"
             >

@@ -23,6 +23,15 @@ INSERT INTO unidades (id, nome, identificacao, localizacao, atendimento_24h, ati
     ('a1f0c3e2-0005-4000-8000-000000000005', 'U.20 Caruaru',        'LUM-CRU', NULL,                           FALSE, FALSE)
 ON CONFLICT (identificacao) DO NOTHING;
 
+-- Gestor de unidade de desenvolvimento vinculado a U.03 Boa Viagem (HU20)
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, unidade_id) VALUES
+    ('00000000-0000-0000-0000-0000000000a4', 'Gestor Boa Viagem', 'gestor.bvg@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'GESTOR_UNIDADE', 'a1f0c3e2-0001-4000-8000-000000000001')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO usuario_unidades (usuario_id, unidade_id) VALUES
+    ('00000000-0000-0000-0000-0000000000a4', 'a1f0c3e2-0001-4000-8000-000000000001')
+ON CONFLICT (usuario_id, unidade_id) DO NOTHING;
+
 -- Listas provisorias, iguais as do codigo do front, ate a Sarah e o Pedro revisarem
 INSERT INTO categorias (nome) VALUES
     ('Equipamento de apoio'),

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,8 +47,24 @@ public class DashboardRepository {
         UUID unidadeId,
         OrigemDado origemDado
     ) {
-        String filtroUnidadeChamado = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
-        String filtroUnidadeSub = unidadeId != null ? " AND ch.unidade_id = :unidadeId " : "";
+        return buscarResumoIndicadores(
+            inicio, fim, inicioAnterior, fimAnterior,
+            unidadeId != null ? List.of(unidadeId) : null,
+            origemDado
+        );
+    }
+
+    public ResumoIndicadoresRow buscarResumoIndicadores(
+        Instant inicio,
+        Instant fim,
+        Instant inicioAnterior,
+        Instant fimAnterior,
+        Collection<UUID> unidadeIds,
+        OrigemDado origemDado
+    ) {
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidadeChamado = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
+        String filtroUnidadeSub = filtrarUnidades ? " AND ch.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             WITH chamados_janela AS (
@@ -239,7 +256,7 @@ public class DashboardRepository {
                     WHERE eh.tipo = 'ANEXO_VISUALIZADO'
                       AND eh.origem_dado = :origemDado
                       AND (
-                          u.perfil = 'LIDERANCA_TI'
+                          u.perfil IN ('LIDERANCA_TI', 'GESTOR_UNIDADE')
                           OR LOWER(COALESCE(eh.dados->>'violacao_privacidade', 'false')) = 'true'
                       )
                       AND ch.aberto_em >= :inicio
@@ -257,8 +274,8 @@ public class DashboardRepository {
             .param("origemDado", origemDado.name())
             .param("tiposMudancaStatus", TIPOS_MUDANCA_STATUS);
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> new ResumoIndicadoresRow(
@@ -291,6 +308,17 @@ public class DashboardRepository {
      * com os filtros de janela no ON, retornando volume e % dentro da meta de SLA.
      */
     public List<ChamadosPorUnidadeDto> buscarChamadosPorUnidade(Instant inicio, Instant fim, OrigemDado origemDado) {
+        return buscarChamadosPorUnidade(inicio, fim, null, origemDado);
+    }
+
+    public List<ChamadosPorUnidadeDto> buscarChamadosPorUnidade(
+        Instant inicio,
+        Instant fim,
+        Collection<UUID> unidadeIds,
+        OrigemDado origemDado
+    ) {
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidadesTabela = filtrarUnidades ? " AND u.id IN (:unidadeIds) " : "";
         String sql = """
             WITH pausas_solicitante AS (
                 SELECT
@@ -371,16 +399,22 @@ public class DashboardRepository {
             FROM unidades u
             LEFT JOIN chamados_unidade cu ON cu.unidade_id = u.id
             WHERE u.ativo = TRUE
+              %s
             GROUP BY u.id, u.nome, u.identificacao
             ORDER BY total_chamados DESC, u.nome ASC
-            """;
+            """.formatted(filtroUnidadesTabela);
 
-        return jdbcClient.sql(sql)
+        var spec = jdbcClient.sql(sql)
             .param("inicio", Timestamp.from(inicio))
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name())
-            .param("tiposMudancaStatus", TIPOS_MUDANCA_STATUS)
-            .query((rs, rowNum) -> new ChamadosPorUnidadeDto(
+            .param("tiposMudancaStatus", TIPOS_MUDANCA_STATUS);
+
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
+        }
+
+        return spec.query((rs, rowNum) -> new ChamadosPorUnidadeDto(
                 UUID.fromString(rs.getString("unidade_id")),
                 rs.getString("unidade_nome"),
                 rs.getString("unidade_identificacao"),
@@ -399,10 +433,11 @@ public class DashboardRepository {
     public List<ChamadosPorResponsavelDto> buscarChamadosAbertosPorResponsavel(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             SELECT
@@ -426,8 +461,8 @@ public class DashboardRepository {
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name());
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> {
@@ -447,10 +482,11 @@ public class DashboardRepository {
     public List<SlaPorPrioridadeDto> buscarSlaPorPrioridade(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             WITH faixas(codigo, rotulo, meta_segundos, ordem) AS (
@@ -527,8 +563,8 @@ public class DashboardRepository {
             .param("origemDado", origemDado.name())
             .param("tiposMudancaStatus", TIPOS_MUDANCA_STATUS);
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> {
@@ -553,10 +589,11 @@ public class DashboardRepository {
     public List<ProblemaRecorrenteDto> buscarProblemasRecorrentes(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             WITH recorrentes_por_unidade AS (
@@ -598,8 +635,8 @@ public class DashboardRepository {
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name());
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> {
@@ -622,10 +659,11 @@ public class DashboardRepository {
     public List<TempoTerceirosFornecedorDto> buscarTempoEmTerceiros(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             SELECT
@@ -652,8 +690,8 @@ public class DashboardRepository {
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name());
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> new TempoTerceirosFornecedorDto(
@@ -668,10 +706,11 @@ public class DashboardRepository {
     public List<VolumeItemDto> buscarVolumePorCategoria(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             SELECT
@@ -695,8 +734,8 @@ public class DashboardRepository {
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name());
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> new VolumeItemDto(
@@ -710,10 +749,11 @@ public class DashboardRepository {
     public List<VolumeItemDto> buscarVolumePorEquipamento(
         Instant inicio,
         Instant fim,
-        UUID unidadeId,
+        Collection<UUID> unidadeIds,
         OrigemDado origemDado
     ) {
-        String filtroUnidade = unidadeId != null ? " AND c.unidade_id = :unidadeId " : "";
+        boolean filtrarUnidades = unidadeIds != null && !unidadeIds.isEmpty();
+        String filtroUnidade = filtrarUnidades ? " AND c.unidade_id IN (:unidadeIds) " : "";
 
         String sql = """
             SELECT
@@ -737,8 +777,8 @@ public class DashboardRepository {
             .param("fim", Timestamp.from(fim))
             .param("origemDado", origemDado.name());
 
-        if (unidadeId != null) {
-            spec = spec.param("unidadeId", unidadeId);
+        if (filtrarUnidades) {
+            spec = spec.param("unidadeIds", unidadeIds);
         }
 
         return spec.query((rs, rowNum) -> new VolumeItemDto(

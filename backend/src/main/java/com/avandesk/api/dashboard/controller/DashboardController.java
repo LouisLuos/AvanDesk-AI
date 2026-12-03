@@ -28,7 +28,6 @@ import java.util.UUID;
 @Tag(name = "Dashboard", description = "Painel da Administração e indicadores executivos de SLA (HU08 e HU23)")
 public class DashboardController {
 
-    private static final String SO_LIDERANCA = "hasRole('LIDERANCA_TI')";
     private static final String LIDERANCA_OU_GESTOR = "hasAnyRole('LIDERANCA_TI', 'GESTOR_UNIDADE')";
 
     private final DashboardService dashboardService;
@@ -37,8 +36,9 @@ public class DashboardController {
     @GetMapping("/metricas")
     @PreAuthorize(LIDERANCA_OU_GESTOR)
     @Operation(
-        summary = "Consulta KPIs, SLA, problemas recorrentes, tempo em terceiros e alertas da Seção 9.7 (HU08)",
-        description = "LIDERANCA_TI visualiza todas as unidades (com filtro opcional); GESTOR_UNIDADE visualiza apenas sua unidade. Sem inicio/fim informados, considera os últimos 30 dias."
+        summary = "Consulta KPIs, SLA, problemas recorrentes, tempo em terceiros e alertas da Seção 9.7 (HU08 / HU20)",
+        description = "Acessível para LIDERANCA_TI (todas as unidades) e GESTOR_UNIDADE (restrito às suas unidades). "
+            + "Sem inicio/fim informados, considera os últimos 30 dias."
     )
     public ResponseEntity<ApiResponse<DashboardMetricasResponse>> obterMetricas(
         @RequestParam(required = false) Instant inicio,
