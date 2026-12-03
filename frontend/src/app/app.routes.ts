@@ -18,6 +18,18 @@ export const routes: Routes = [
       import('./features/auth/login/login').then((m) => m.Login),
   },
   {
+    path: 'esqueci-senha',
+    title: 'Recuperar senha | Nexo',
+    loadComponent: () =>
+      import('./features/auth/esqueci-senha/esqueci-senha').then((m) => m.EsqueciSenha),
+  },
+  {
+    path: 'redefinir-senha',
+    title: 'Redefinir senha | Nexo',
+    loadComponent: () =>
+      import('./features/auth/redefinir-senha/redefinir-senha').then((m) => m.RedefinirSenha),
+  },
+  {
     path: 'cadastro',
     title: 'Criar conta | Nexo',
     loadComponent: () => import('./features/conta/cadastro/cadastro').then((m) => m.Cadastro),
