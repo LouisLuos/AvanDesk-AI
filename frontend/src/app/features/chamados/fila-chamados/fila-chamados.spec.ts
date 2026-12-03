@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
 import {
   ChamadoResumo,
   FilaChamados as PaginaFila,
@@ -451,5 +452,40 @@ describe('FilaChamados integrada ao GET /chamados (HU14)', () => {
     botao.click();
     expect(filtrosEnviados(responder())).toEqual({});
     expect(component['ordenacaoAtualizado']()).toBeNull();
+  });
+
+  it('trava a fila na unidade do GESTOR_UNIDADE em modo somente leitura', () => {
+    TestBed.configureTestingModule({
+      imports: [FilaChamados],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    TestBed.inject(AuthService).definirUsuario({
+      id: 'g-1',
+      nome: 'Gestor Boa Viagem',
+      email: 'gestor.bvg@lumen.local',
+      perfil: 'GESTOR_UNIDADE',
+      unidades: [{ id: 'u-1', nome: 'U.03 Boa Viagem', identificacao: 'LUM-BVG' }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(FilaChamados);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    http.expectNone('/api/v1/unidades');
+    const reqInicial = responder();
+    expect(filtrosEnviados(reqInicial)).toEqual({ unidade_id: ['u-1'] });
+    expect(component['temFiltroAtivo']()).toBe(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#btn-novo-chamado')).toBeNull();
+    expect(el.querySelector('#filtro-meus')).toBeNull();
+    expect(el.querySelector('#filtro-unidade')).toBeNull();
+    expect(el.querySelector('#unidade-fixa-fila')?.textContent).toContain('U.03 Boa Viagem');
+
+    component['atualizarFiltro'](component['filtroStatus'], 'ABERTO');
+    expect(filtrosEnviados(responder())).toEqual({ status: ['ABERTO'], unidade_id: ['u-1'] });
+
+    component['limparFiltros']();
+    expect(filtrosEnviados(responder())).toEqual({ unidade_id: ['u-1'] });
   });
 });

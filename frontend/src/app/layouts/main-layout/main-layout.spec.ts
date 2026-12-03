@@ -129,4 +129,21 @@ describe('MainLayout', () => {
     expect(navegarSpy).toHaveBeenCalledWith(['/login']);
     expect(toast.toasts().map((t) => t.mensagem)).toContain('Sessão encerrada com sucesso.');
   });
+
+  it('deve fixar a unidade no topo e exibir Fila de Chamados + Painel da Unidade para GESTOR_UNIDADE', () => {
+    const elemento = renderizar(false, {
+      id: 'u-gestor',
+      nome: 'Gestor Boa Viagem',
+      email: 'gestor.bvg@lumen.local',
+      perfil: 'GESTOR_UNIDADE',
+      unidades: [{ id: 'u-1', nome: 'U.03 Boa Viagem', identificacao: 'LUM-BVG' }],
+    });
+
+    const badgeUnidade = elemento.querySelector('#badge-unidade-gestor');
+    expect(badgeUnidade).not.toBeNull();
+    expect(badgeUnidade?.textContent).toContain('U.03 Boa Viagem');
+    expect(elemento.querySelector('#nav-fila-chamados')).not.toBeNull();
+    expect(elemento.querySelector('#nav-painel-unidade')).not.toBeNull();
+    expect(elemento.querySelector('#nav-administracao')).toBeNull();
+  });
 });
