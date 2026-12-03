@@ -174,6 +174,83 @@ ng test --watch=false
 
 ---
 
+## 🎬 Modo Demo / Simulação Operacional (Perfil `demo`)
+
+Para apresentar ou ilustrar o sistema com a massa simulada em escala real da **Rede Lúmen Diagnósticos** (**180 chamados em 60 dias · 14 unidades ativas · 7 analistas · 30 solicitantes · 5 fornecedores externos**), utilize o perfil `demo`. Veja o roteiro completo em [docs/guia-simulacao-demo.md](./docs/guia-simulacao-demo.md).
+
+### Subir a demo rapidamente
+
+**Opção A — Docker Compose completo (recomendado):**
+
+```bash
+# Na raiz do repositório (sobe Postgres, Mailpit, Backend em perfil demo e Frontend)
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+**Opção B — Execução manual (Postgres no Docker + Maven/Angular locais):**
+
+```powershell
+# 1. Subir Postgres
+docker compose up -d postgres
+
+# 2. Subir Backend com perfil demo (no PowerShell, mantenha as aspas em "-D...")
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+# No Bash/Linux/macOS: ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+
+# 3. Subir Frontend
+cd ../frontend
+npm start
+```
+
+- **Frontend:** `http://localhost:4200`
+- **API Backend:** `http://localhost:8080` (Swagger UI: `http://localhost:8080/swagger-ui`)
+- **Mailpit (caixa de e-mails local):** `http://localhost:8025`
+
+> **Resetar a massa demo do zero:** `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v` e suba novamente.
+
+### 🔑 Credenciais da Demo (7 Analistas + Liderança + Gestor + Solicitante)
+
+Todos os usuários de desenvolvimento e simulação utilizam a senha padrão **`nexo-dev-2026`** (login exclusivo por **e-mail e senha**):
+
+| Perfil | Nome | E-mail | Escopo / Uso na Demonstração |
+| :--- | :--- | :--- | :--- |
+| **`LIDERANCA_TI`** | Liderança Dev | `lideranca@lumen.local` | Painel Administrativo (HU08/HU23), gestão de unidades, analistas e gestores |
+| **`ANALISTA_SUPORTE`** | Analista Dev Um | `analista1@lumen.local` | Fila de chamados, triagem Matriz 3D, escalonamento e resolução *(base V6)* |
+| **`ANALISTA_SUPORTE`** | Analista Dev Dois | `analista2@lumen.local` | Fila de chamados e atendimento *(seed dev)* |
+| **`ANALISTA_SUPORTE`** | Camila Ferreira | `camila.ferreira@lumen.local` | Analista da equipe de 7 profissionais *(seeder `demo`, carga M02)* |
+| **`ANALISTA_SUPORTE`** | Rafael Monteiro | `rafael.monteiro@lumen.local` | Analista da equipe de 7 profissionais *(seeder `demo`, carga M02)* |
+| **`ANALISTA_SUPORTE`** | Lucas Barbosa | `lucas.barbosa@lumen.local` | Analista da equipe de 7 profissionais *(seeder `demo`, carga M02)* |
+| **`ANALISTA_SUPORTE`** | Mariana Alencar | `mariana.alencar@lumen.local` | Analista da equipe de 7 profissionais *(seeder `demo`, carga M02)* |
+| **`ANALISTA_SUPORTE`** | Thiago Santana | `thiago.santana@lumen.local` | Analista da equipe de 7 profissionais *(seeder `demo`, carga M02)* |
+| **`GESTOR_UNIDADE`** | Gestor Boa Viagem | `gestor.bvg@lumen.local` | Painel filtrado exclusivamente para **U.03 Boa Viagem** (`LUM-BVG`) |
+| **`SOLICITANTE`** | Ana Paula Ribeiro | `ana.ribeiro@lumen.local` | Portal do Solicitante (HU18): abertura, Meus Chamados e chat *(conta verificada)* |
+
+### 🏥 Unidades da Rede Lúmen Diagnósticos (14 Unidades Ativas no Escopo)
+
+As 5 unidades iniciais são criadas pela migration `V6` e as outras 9 são adicionadas automaticamente (de forma idempotente) pelo `SimulacaoOperacaoSeeder` no perfil `demo`:
+
+| # | Código | Unidade | Localização | Atendimento 24h | Origem |
+| :-: | :--- | :--- | :--- | :-: | :--- |
+| 1 | `LUM-DRB` | **U.01 Derby** | Praça do Derby, 210 | ✅ Sim | Seeder `demo` |
+| 2 | `LUM-GRC` | **U.02 Graças** | Av. Rui Barbosa, 890 | Não | Seeder `demo` |
+| 3 | `LUM-BVG` | **U.03 Boa Viagem** | Rua Boa Viagem, 123 | Não | Base (`V6`) |
+| 4 | `LUM-ESP` | **U.04 Espinheiro** | Rua da Hora, 420 | Não | Seeder `demo` |
+| 5 | `LUM-OLI` | **U.05 Olinda** | Av. Getúlio Vargas, 1120 | Não | Seeder `demo` |
+| 6 | `LUM-CFT` | **U.06 Casa Forte** | Av. Dezessete de Agosto, 650 | Não | Seeder `demo` |
+| 7 | `LUM-RCT` | **U.07 Recife Centro** | Av. Agamenon Magalhães, 400 | ✅ Sim | Base (`V6`) |
+| 8 | `LUM-PIN` | **U.08 Pina** | Av. Herculano Bandeira, 310 | ✅ Sim | Seeder `demo` |
+| 9 | `LUM-MAD` | **U.09 Madalena** | Rua Real da Torre, 780 | Não | Seeder `demo` |
+| 10 | `LUM-PAU` | **U.10 Paulista** | Av. Marechal Floriano, 145 | Não | Seeder `demo` |
+| 11 | `LUM-BVT` | **U.11 Boa Vista** | Rua da Aurora, 50 | Não | Base (`V6`) |
+| 12 | `LUM-CAB` | **U.12 Cabo de Santo Agostinho** | Av. Historiador Pereira, 505 | Não | Seeder `demo` |
+| 13 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
+| 14 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
+
+> **Unidade inativa de teste (`R__dados_dev.sql`):** `U.20 Caruaru` (`LUM-CRU`, `ativo = false`) — mantida desativada no seed de dev para validar o bloqueio de abertura de novos chamados em unidades inativas.
+
+---
+
 ## 🔐 Variáveis de Ambiente
 
 Todas as variáveis estão documentadas no arquivo [`.env.example`](./.env.example). Copie-o para `.env` e ajuste conforme necessário:
@@ -206,16 +283,22 @@ AvanDesk-AI/
 │   ├── src/
 │   │   ├── main/
 │   │   │   ├── java/com/avandesk/api/
-│   │   │   │   ├── core/                   ← Configs, exceções globais, ApiResponse e health
-│   │   │   │   ├── usuario/                ← Autenticação JWT, usuários e segurança
-│   │   │   │   ├── chamado/                ← Ciclo de vida de chamados, histórico e solicitantes
+│   │   │   │   ├── core/                   ← Configs, exceções globais, ApiResponse, health e seeder demo
+│   │   │   │   ├── usuario/                ← Autenticação JWT, analistas, gestores, solicitantes e recuperação de senha
+│   │   │   │   ├── chamado/                ← Ciclo de vida de chamados, anexos, escalonamentos, mesclagem e histórico
+│   │   │   │   ├── solicitante/            ← Portal do Solicitante (Meus Chamados, abertura e chat)
+│   │   │   │   ├── dashboard/              ← Painel Administrativo, métricas SLA (M01–M12) e gráficos (HU08/HU23)
+│   │   │   │   ├── sla/                    ← Domínio de cálculo de SLA e Matriz 3D
+│   │   │   │   ├── notificacao/            ← Port/Adapter de notificações por e-mail
 │   │   │   │   ├── unidade/                ← Gestão de unidades diagnósticas
 │   │   │   │   ├── catalogo/               ← Categorias e sistemas/equipamentos
 │   │   │   │   └── AvanDeskApiApplication.java
 │   │   │   └── resources/
-│   │   │       ├── db/migration/           ← Migrations versionadas (Flyway)
+│   │   │       ├── db/migration/           ← Migrations versionadas (Flyway V1..V17)
 │   │   │       ├── db/seed/                ← Seeds de desenvolvimento
+│   │   │       ├── templates/email/        ← Templates HTML/TXT de notificação
 │   │   │       ├── application.yml
+│   │   │       ├── application-demo.yml
 │   │   │       └── application-prod.yml
 │   │   └── test/
 │   ├── mvnw / mvnw.cmd
@@ -243,12 +326,15 @@ AvanDesk-AI/
 │   ├── 04-historias-de-usuario-Nexo.md
 │   ├── 05-backlog-geral-mvp.md
 │   ├── 06-documentacao-api-mvp.md
+│   ├── guia-simulacao-demo.md
 │   ├── openapi-mvp.yaml
+│   ├── swagger-ui.html
 │   ├── definicao-tecnica-ambiente.md
 │   └── plano-setup-ambiente.md
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
+├── docker-compose.demo.yml
 └── README.md
 ```
 
@@ -259,6 +345,7 @@ AvanDesk-AI/
 * 📑 [Convenções de Git Flow, Branches e Commits](./.github/convencoes-git-workflow-lumen.md)
 * 📋 [Template Oficial de Pull Request](./.github/pull_request_template.md)
 * 🏛️ [Architecture Decision Records (ADRs)](./docs/adr/README.md) — incl. [ADR-001: Modularização Package-by-Feature](./docs/adr/ADR-001-modularizacao-package-by-feature.md)
+* 🎬 [Guia de Simulação Operacional e Demo (Perfil `demo`)](./docs/guia-simulacao-demo.md)
 * 🛠️ [Plano de Setup do Ambiente](./docs/plano-setup-ambiente.md)
 * ⚙️ [Definição Técnica & Ambiente](./docs/definicao-tecnica-ambiente.md)
 * 📊 [Análise de Domínio](./docs/01-analise-de-dominio-Nexo.md)
@@ -266,4 +353,4 @@ AvanDesk-AI/
 * 🛡️ [Requisitos Não Funcionais](./docs/03-requisitos-nao-funcionais.md)
 * 📖 [Histórias de Usuário do MVP](./docs/04-historias-de-usuario-Nexo.md)
 * 📋 [Backlog Geral do MVP](./docs/05-backlog-geral-mvp.md)
-* 🔌 [Documentação da API](./docs/06-documentacao-api-mvp.md)
+* 🔌 [Documentação da API](./docs/06-documentacao-api-mvp.md) · [OpenAPI YAML](./docs/openapi-mvp.yaml)
