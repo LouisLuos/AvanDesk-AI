@@ -49,7 +49,7 @@ import java.util.Random;
 /**
  * Seeder de infraestrutura para simulação operacional completa de 60 dias (180 chamados) no perfil {@code demo}.
  *
- * <p>Espelha o porte real da Rede Lúmen Diagnósticos (14 unidades ativas, 7 analistas, 30 solicitantes e
+ * <p>Espelha o porte real da Rede Lúmen Diagnósticos (14 unidades numeradas + Sede Administrativa, 7 analistas, 30 solicitantes e
  * 5 fornecedores externos) com isolamento arquitetural completo:
  * <ul>
  *   <li>Ativado apenas com {@code @Profile("demo")} + {@code nexo.seed.simulacao-habilitada=true}.</li>
@@ -706,7 +706,7 @@ public class SimulacaoOperacaoSeeder implements ApplicationRunner {
     }
 
     // -------------------------------------------------------------------------
-    // Atores e unidades idempotentes (porte completo da Rede Lúmen: 14 unidades, 7 analistas, 30 solicitantes)
+    // Atores e unidades idempotentes (porte completo da Rede Lúmen: 14 unidades + Sede, 7 analistas, 30 solicitantes)
     // -------------------------------------------------------------------------
     private List<Unidade> garantirUnidadesSimulacao() {
         List<UnidadeSeed> extras = List.of(
@@ -718,7 +718,8 @@ public class SimulacaoOperacaoSeeder implements ApplicationRunner {
             new UnidadeSeed("U.08 Pina",                   "LUM-PIN", "Av. Herculano Bandeira, 310",     true),
             new UnidadeSeed("U.09 Madalena",               "LUM-MAD", "Rua Real da Torre, 780",          false),
             new UnidadeSeed("U.10 Paulista",               "LUM-PAU", "Av. Marechal Floriano, 145",      false),
-            new UnidadeSeed("U.12 Cabo de Santo Agostinho","LUM-CAB", "Av. Historiador Pereira, 505",    false)
+            new UnidadeSeed("U.12 Cabo de Santo Agostinho","LUM-CAB", "Av. Historiador Pereira, 505",    false),
+            new UnidadeSeed("U.13 Camaragibe",             "LUM-CMG", "Av. Bom Pastor, 330",             false)
         );
 
         for (UnidadeSeed item : extras) {

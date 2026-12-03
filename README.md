@@ -176,7 +176,7 @@ ng test --watch=false
 
 ## 🎬 Modo Demo / Simulação Operacional (Perfil `demo`)
 
-Para apresentar ou ilustrar o sistema com a massa simulada em escala real da **Rede Lúmen Diagnósticos** (**180 chamados em 60 dias · 14 unidades ativas · 7 analistas · 30 solicitantes · 5 fornecedores externos**), utilize o perfil `demo`. Veja o roteiro completo em [docs/guia-simulacao-demo.md](./docs/guia-simulacao-demo.md).
+Para apresentar ou ilustrar o sistema com a massa simulada em escala real da **Rede Lúmen Diagnósticos** (**180 chamados em 60 dias · 14 unidades + Sede Administrativa · 7 analistas · 30 solicitantes · 5 fornecedores externos**), utilize o perfil `demo`. Veja o roteiro completo em [docs/guia-simulacao-demo.md](./docs/guia-simulacao-demo.md).
 
 ### Subir a demo rapidamente
 
@@ -226,7 +226,7 @@ Todos os usuários de desenvolvimento e simulação utilizam a senha padrão **`
 | **`GESTOR_UNIDADE`** | Gestor Boa Viagem | `gestor.bvg@lumen.local` | Painel filtrado exclusivamente para **U.03 Boa Viagem** (`LUM-BVG`) |
 | **`SOLICITANTE`** | Ana Paula Ribeiro | `ana.ribeiro@lumen.local` | Portal do Solicitante (HU18): abertura, Meus Chamados e chat *(conta verificada)* |
 
-### 🏥 Unidades da Rede Lúmen Diagnósticos (14 Unidades Ativas no Escopo)
+### 🏥 Unidades da Rede Lúmen Diagnósticos (14 Unidades + Sede Administrativa)
 
 As 5 unidades iniciais são criadas pela migration `V6` e as outras 9 são adicionadas automaticamente (de forma idempotente) pelo `SimulacaoOperacaoSeeder` no perfil `demo`:
 
@@ -244,8 +244,9 @@ As 5 unidades iniciais são criadas pela migration `V6` e as outras 9 são adici
 | 10 | `LUM-PAU` | **U.10 Paulista** | Av. Marechal Floriano, 145 | Não | Seeder `demo` |
 | 11 | `LUM-BVT` | **U.11 Boa Vista** | Rua da Aurora, 50 | Não | Base (`V6`) |
 | 12 | `LUM-CAB` | **U.12 Cabo de Santo Agostinho** | Av. Historiador Pereira, 505 | Não | Seeder `demo` |
-| 13 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
-| 14 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
+| 13 | `LUM-CMG` | **U.13 Camaragibe** | Av. Bom Pastor, 330 | Não | Seeder `demo` |
+| 14 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
+| 15 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
 
 > **Unidade inativa de teste (`R__dados_dev.sql`):** `U.20 Caruaru` (`LUM-CRU`, `ativo = false`) — mantida desativada no seed de dev para validar o bloqueio de abertura de novos chamados em unidades inativas.
 

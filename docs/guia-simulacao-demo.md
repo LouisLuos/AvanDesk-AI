@@ -1,6 +1,6 @@
 # Guia de Simulação Operacional e Apresentação (Perfil `demo`)
 
-Guia rápido de consulta para subir o **Nexo** com massa simulada em escala real da Rede Lúmen Diagnósticos (**180 chamados em 60 dias · 14 unidades ativas · 7 analistas · 30 solicitantes · 5 fornecedores**) e apresentar o **Painel Administrativo (HU08)** e a **Fila de Chamados (HU14)** para gestores, mentores ou banca.
+Guia rápido de consulta para subir o **Nexo** com massa simulada em escala real da Rede Lúmen Diagnósticos (**180 chamados em 60 dias · 14 unidades + Sede Administrativa · 7 analistas · 30 solicitantes · 5 fornecedores**) e apresentar o **Painel Administrativo (HU08)** e a **Fila de Chamados (HU14)** para gestores, mentores ou banca.
 
 ---
 
@@ -59,7 +59,7 @@ SPRING_PROFILES_ACTIVE=demo
 ```
 
 > **Confirmação no log de subida:**
-> - Primeira execução: `Simulação operacional concluída: 180 chamados criados (origem_dado=SIMULADO, 14 unidades ativas, 7 analistas, janela de 60 dias).`
+> - Primeira execução: `Simulação operacional concluída: 180 chamados criados (origem_dado=SIMULADO, 14 unidades + Sede, 7 analistas, janela de 60 dias).`
 > - Reinicializações seguintes: `Simulação operacional (origem_dado=SIMULADO) já presente no banco — seeder ignorado.`
 
 ### Passo 3 — Subir o frontend (se ainda não estiver rodando)
@@ -88,7 +88,7 @@ Todos os usuários de desenvolvimento/simulação usam a senha padrão **`nexo-d
 | **`GESTOR_UNIDADE`** | Gestor Boa Viagem | `gestor.bvg@lumen.local` | Painel executivo filtrado apenas para **U.03 Boa Viagem** (`LUM-BVG`, HU23) |
 | **`SOLICITANTE`** | Ana Paula Ribeiro | `ana.ribeiro@lumen.local` | Conta de solicitante verificada (HU17/HU18) vinculada aos chamados simulados |
 
-### Unidades da Rede Lúmen Diagnósticos (14 Unidades Ativas)
+### Unidades da Rede Lúmen Diagnósticos (14 Unidades + Sede Administrativa)
 
 | # | Código | Unidade | Localização | 24h | Origem |
 | :-: | :--- | :--- | :--- | :-: | :--- |
@@ -104,8 +104,9 @@ Todos os usuários de desenvolvimento/simulação usam a senha padrão **`nexo-d
 | 10 | `LUM-PAU` | **U.10 Paulista** | Av. Marechal Floriano, 145 | Não | Seeder `demo` |
 | 11 | `LUM-BVT` | **U.11 Boa Vista** | Rua da Aurora, 50 | Não | Base (`V6`) |
 | 12 | `LUM-CAB` | **U.12 Cabo de Santo Agostinho** | Av. Historiador Pereira, 505 | Não | Seeder `demo` |
-| 13 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
-| 14 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
+| 13 | `LUM-CMG` | **U.13 Camaragibe** | Av. Bom Pastor, 330 | Não | Seeder `demo` |
+| 14 | `LUM-JBT` | **U.14 Jaboatão** | Av. Barreto de Menezes, 200 | Não | Base (`V6`) |
+| 15 | `LUM-SED` | **Sede Administrativa** | Rua do Bom Jesus, 10 | Não | Base (`V6`) |
 
 ---
 
@@ -114,7 +115,7 @@ Todos os usuários de desenvolvimento/simulação usam a senha padrão **`nexo-d
 As datas são calculadas relativamente a `Instant.now()` no momento da carga, garantindo cobertura completa da janela padrão do dashboard (30 dias atuais + 30 dias anteriores):
 
 - **Porte da Rede Lúmen:**
-  - **14 unidades ativas** (5 base + 9 criadas idempotentes: `Derby`, `Graças`, `Espinheiro`, `Olinda`, `Casa Forte`, `Pina`, `Madalena`, `Paulista`, `Cabo de Santo Agostinho`), com distribuição ponderada (Pareto) concentrando maior volume nas unidades 24h e grandes polos.
+  - **14 unidades + Sede Administrativa** (5 base + 10 criadas idempotentes: `Derby`, `Graças`, `Espinheiro`, `Olinda`, `Casa Forte`, `Pina`, `Madalena`, `Paulista`, `Cabo de Santo Agostinho`, `Camaragibe`), com distribuição ponderada (Pareto) concentrando maior volume nas unidades 24h e grandes polos.
   - **7 analistas ativos** + **30 solicitantes** + **15 cenários clínicos distintos** marcados por setor (`[Recepção]`, `[Posto de Coleta]`, `[Sala de Laudos]`, `[Tomografia]`, etc.).
 - **Período anterior (`D-58` a `D-32`) — 72 chamados:**
   - 60 encerrados (`RESOLVIDO`/`FECHADO`) com SLA ~70% e mediana mais alta, formando base comparativa real para os deltas de melhoria do período atual.
@@ -182,7 +183,7 @@ Em seguida, suba o backend novamente com `"-Dspring-boot.run.profiles=demo"`. O 
 
 1. **Login como `lideranca@lumen.local`** e abertura do **Painel Administrativo**: destacar os comparativos automáticos entre os últimos 30 dias (108 chamados) e os 30 dias anteriores (72 chamados), mostrando melhoria de SLA e redução da mediana.
 2. **SLA por Prioridade:** apontar o alerta visual em **Alta (P1)** em 75% (abaixo da meta de 80%), enquanto P2 e P3 estão conformes.
-3. **Chamados por Unidade:** destacar as **14 unidades da rede** com distribuição realista de volume (unidades 24h puxando demanda).
+3. **Chamados por Unidade:** destacar as **14 unidades + Sede da rede** com distribuição realista de volume (unidades 24h puxando demanda).
 4. **Tempo em Terceiros (M05) e Problemas Recorrentes:** mostrar o ranking dos **5 fornecedores** (`Vivo Empresas` e `GE HealthCare` como gargalos) e o Top Recorrentes liderado pela impressora térmica de etiquetas e link VPN.
 5. **Carga por Responsável (M02) + Fila:** mostrar a distribuição entre os **7 analistas** e a barra explícita de **9 chamados `"Sem responsável"`**.
 6. **Ação ao vivo:** abrir 1 chamado novo durante a apresentação — como o ambiente está em `nexo.origem-dado=SIMULADO`, ele é contabilizado imediatamente no painel sem misturar com dados `REAL`.
