@@ -21,4 +21,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     List<Usuario> findByPerfilOrderByNomeAsc(PerfilUsuario perfil);
 
     List<Usuario> findByPerfilAndAtivoOrderByNomeAsc(PerfilUsuario perfil, boolean ativo);
+
+    @EntityGraph(attributePaths = "unidade")
+    List<Usuario> findWithUnidadeByPerfilOrderByNomeAsc(PerfilUsuario perfil);
+
+    @EntityGraph(attributePaths = "unidade")
+    List<Usuario> findWithUnidadeByPerfilAndAtivoOrderByNomeAsc(PerfilUsuario perfil, boolean ativo);
 }

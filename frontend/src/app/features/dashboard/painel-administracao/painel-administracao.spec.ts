@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../core/services/auth.service';
 import { DashboardMetricas } from '../../../shared/models/dashboard.model';
 import { Unidade } from '../../../shared/models/unidade.model';
 import { PainelAdministracao } from './painel-administracao';
@@ -359,5 +360,32 @@ describe('PainelAdministracao (HU08)', () => {
     const tooltip = elemento.querySelector('[role="tooltip"]');
     expect(tooltip?.textContent).toContain('Matriz 3D');
     expect(tooltip?.textContent).toContain('30%');
+  });
+
+  it('exibe visão exclusiva da unidade para GESTOR_UNIDADE sem filtro nem comparativo de unidades', () => {
+    TestBed.configureTestingModule({
+      imports: [PainelAdministracao],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(AuthService).definirUsuario({
+      id: 'g-1',
+      nome: 'Gestor Boa Viagem',
+      email: 'gestor.bv@lumen.local',
+      perfil: 'GESTOR_UNIDADE',
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PainelAdministracao);
+    elemento = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    http.expectNone('/api/v1/unidades?ativo=true');
+    http.expectOne((r) => r.url === '/api/v1/dashboard/metricas').flush(envelope(METRICAS_PADRAO));
+    fixture.detectChanges();
+
+    expect(texto('#titulo-painel')).toBe('Painel da Unidade');
+    expect(elemento.querySelector('#filtro-unidade')).toBeNull();
+    expect(elemento.querySelector('#card-chamados-unidade')).toBeNull();
+    expect(elemento.querySelector('#card-sla-prioridade')).not.toBeNull();
+    expect(texto('header p')).toContain('U.03 Boa Viagem');
   });
 });

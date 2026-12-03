@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MODO_SIMULADO } from '../../core/config/modo-simulado';
-import { PERFIL_GESTOR_UNIDADE, PERFIS_ADMINISTRACAO, PERFIS_PAINEL } from '../../core/config/perfis';
+import {
+  PERFIS_ADMINISTRACAO,
+  PERFIS_EQUIPE,
+  PERFIL_GESTOR_UNIDADE,
+} from '../../core/config/perfis';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ToastContainer } from '../../shared/components/toast-container/toast-container';
@@ -47,15 +51,16 @@ export class MainLayout {
     return `${unidades[0].nome} (+${unidades.length - 1})`;
   });
 
-  /** A Administração/Painel só aparece para os perfis autorizados pelo perfilGuard. */
+  /** Exibe apenas os itens de navegação autorizados para o perfil logado. */
   protected readonly menu = computed(() => {
     const perfil = this.authService.usuario()?.perfil;
+    const veFila = this.modoSimulado || (!!perfil && PERFIS_EQUIPE.includes(perfil));
+    const vePainelUnidade = !this.modoSimulado && perfil === PERFIL_GESTOR_UNIDADE;
     const veAdministracao = this.modoSimulado || (!!perfil && PERFIS_ADMINISTRACAO.includes(perfil));
-    const vePainelGestor = !!perfil && !veAdministracao && PERFIS_PAINEL.includes(perfil);
     return [
-      { rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' },
+      ...(veFila ? [{ rotulo: 'Fila de Chamados', rota: '/chamados', id: 'nav-fila-chamados' }] : []),
+      ...(vePainelUnidade ? [{ rotulo: 'Painel da Unidade', rota: '/admin/painel', id: 'nav-painel-unidade' }] : []),
       ...(veAdministracao ? [{ rotulo: 'Administração', rota: '/admin', id: 'nav-administracao' }] : []),
-      ...(vePainelGestor ? [{ rotulo: 'Painel da Unidade', rota: '/admin/painel', id: 'nav-painel-unidade' }] : []),
     ];
   });
 

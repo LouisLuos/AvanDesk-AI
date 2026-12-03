@@ -6,10 +6,11 @@
 -- Senha de dev dos usuarios: ver backend/README.md
 -- =============================================
 
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil) VALUES
-    ('00000000-0000-0000-0000-0000000000a1', 'Analista Dev Um',   'analista1@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'ANALISTA_SUPORTE'),
-    ('00000000-0000-0000-0000-0000000000a2', 'Analista Dev Dois', 'analista2@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'ANALISTA_SUPORTE'),
-    ('00000000-0000-0000-0000-0000000000a3', 'Lideranca Dev',     'lideranca@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'LIDERANCA_TI')
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, unidade_id) VALUES
+    ('00000000-0000-0000-0000-0000000000a1', 'Analista Dev Um',   'analista1@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'ANALISTA_SUPORTE', NULL),
+    ('00000000-0000-0000-0000-0000000000a2', 'Analista Dev Dois', 'analista2@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'ANALISTA_SUPORTE', NULL),
+    ('00000000-0000-0000-0000-0000000000a3', 'Lideranca Dev',     'lideranca@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'LIDERANCA_TI', NULL),
+    ('00000000-0000-0000-0000-0000000000a4', 'Gestor Boa Viagem', 'gestor.bvg@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'GESTOR_UNIDADE', 'a1f0c3e2-0001-4000-8000-000000000001')
 ON CONFLICT (id) DO NOTHING;
 
 -- Unidades iniciais de desenvolvimento para abertura de chamados (HU11 / HU01)
@@ -23,8 +24,8 @@ INSERT INTO unidades (id, nome, identificacao, localizacao, atendimento_24h, ati
 ON CONFLICT (identificacao) DO NOTHING;
 
 -- Gestor de unidade de desenvolvimento vinculado a U.03 Boa Viagem (HU20)
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil) VALUES
-    ('00000000-0000-0000-0000-0000000000a4', 'Gestor Boa Viagem', 'gestor.bvg@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'GESTOR_UNIDADE')
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, unidade_id) VALUES
+    ('00000000-0000-0000-0000-0000000000a4', 'Gestor Boa Viagem', 'gestor.bvg@lumen.local', '$2a$10$wP24GU5mL0ysN//Ga3xCOusMZmd/oxAXXqlRX4XQtK7LUhWPLYAa.', 'GESTOR_UNIDADE', 'a1f0c3e2-0001-4000-8000-000000000001')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO usuario_unidades (usuario_id, unidade_id) VALUES

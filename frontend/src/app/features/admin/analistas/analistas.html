@@ -2,8 +2,8 @@
   <!-- Cabeçalho -->
   <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h1 id="titulo-analistas" class="text-2xl font-bold tracking-tight text-[#14161b] sm:text-[28px]">Analistas</h1>
-      <p class="mt-1 text-xs text-[#6b7280]">Equipe de suporte que assume e atende os chamados.</p>
+      <h1 id="titulo-analistas" class="text-2xl font-bold tracking-tight text-[#14161b] sm:text-[28px]">Analistas e Gestores</h1>
+      <p class="mt-1 text-xs text-[#6b7280]">Equipe de suporte que atende chamados e gestores de unidade que acompanham métricas.</p>
     </div>
     <button
       type="button"
@@ -45,6 +45,14 @@
       [valor]="filtroSituacao()"
       (valorChange)="alterarSituacao($event)"
     />
+    <app-custom-dropdown
+      id="filtro-perfil"
+      rotulo="Perfil"
+      [opcaoPadrao]="{ valor: '', rotulo: 'Todos' }"
+      [opcoes]="opcoesPerfil"
+      [valor]="filtroPerfil()"
+      (valorChange)="alterarFiltroPerfil($event)"
+    />
   </div>
 
   <!-- Tabela -->
@@ -76,6 +84,7 @@
             <tr class="border-b border-[#e2e5ec] text-[11px] font-semibold tracking-wider text-[#6b7280] uppercase">
               <th scope="col" class="px-4 py-3.5 font-semibold">Nome</th>
               <th scope="col" class="px-4 py-3.5 font-semibold">E-mail</th>
+              <th scope="col" class="px-4 py-3.5 font-semibold">Perfil / Unidade</th>
               <th scope="col" class="px-4 py-3.5 font-semibold">Chamados ativos</th>
               <th scope="col" class="px-4 py-3.5 font-semibold">Status</th>
               <th scope="col" class="px-4 py-3.5 font-semibold">Ação</th>
@@ -110,6 +119,17 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-[#363b47]">{{ analista.email }}</td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    @if (analista.perfil === 'GESTOR_UNIDADE') {
+                      <span class="inline-flex items-center gap-1 rounded bg-[#f59e0b]/15 px-2 py-0.5 text-[11px] font-semibold text-[#92400e]">
+                        Gestor · {{ analista.unidade?.nome || 'Sem unidade' }}
+                      </span>
+                    } @else {
+                      <span class="inline-flex rounded bg-[#e8edff] px-2 py-0.5 text-[11px] font-medium text-[#1e3fcc]">
+                        Analista de suporte
+                      </span>
+                    }
+                  </td>
                   <td class="px-4 py-3">
                     @if (total === null) {
                       <span class="text-[#9aa2b1]" title="Contagem indisponível no momento">—</span>
@@ -161,7 +181,7 @@
 
   @if (!carregando() && !erroCarregamento()) {
     <p id="rodape-analistas" class="text-xs text-[#6b7280]" aria-live="polite">
-      Mostrando {{ analistasFiltrados().length }} de {{ analistas().length }} {{ analistas().length === 1 ? 'analista' : 'analistas' }}
+      Mostrando {{ analistasFiltrados().length }} de {{ membros().length }} {{ membros().length === 1 ? 'membro' : 'membros' }}
     </p>
   }
 </section>
@@ -222,6 +242,36 @@
         </div>
       }
 
+      @if (!analistaEmEdicao()) {
+        <div>
+          <label class="mb-1.5 block text-xs font-semibold text-[#363b47]">Perfil</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="btn-perfil-analista"
+              (click)="selecionarPerfil('ANALISTA_SUPORTE')"
+              class="rounded-lg border px-3 py-2 text-xs font-semibold transition"
+              [class]="perfilSelecionado() === 'ANALISTA_SUPORTE'
+                ? 'border-[#2d5bff] bg-[#e8edff] text-[#1e3fcc]'
+                : 'border-[#e2e5ec] bg-white text-[#4b5563] hover:bg-[#f8f9fc]'"
+            >
+              Analista de suporte
+            </button>
+            <button
+              type="button"
+              id="btn-perfil-gestor"
+              (click)="selecionarPerfil('GESTOR_UNIDADE')"
+              class="rounded-lg border px-3 py-2 text-xs font-semibold transition"
+              [class]="perfilSelecionado() === 'GESTOR_UNIDADE'
+                ? 'border-[#2d5bff] bg-[#e8edff] text-[#1e3fcc]'
+                : 'border-[#e2e5ec] bg-white text-[#4b5563] hover:bg-[#f8f9fc]'"
+            >
+              Gestor de unidade
+            </button>
+          </div>
+        </div>
+      }
+
       <div>
         <label for="analista-nome" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
           Nome completo <span class="text-[#e5484d]" aria-hidden="true">*</span>
@@ -270,6 +320,27 @@
           }
         </p>
       </div>
+
+      @if (perfilSelecionado() === 'GESTOR_UNIDADE') {
+        <div>
+          <label for="analista-unidade" class="mb-1.5 block text-xs font-semibold text-[#363b47]">
+            Unidade vinculada <span class="text-[#e5484d]" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="analista-unidade"
+            formControlName="unidadeId"
+            [class]="classeCampo('unidadeId')"
+          >
+            <option value="" disabled>Selecione a unidade</option>
+            @for (u of unidadesAtivas(); track u.id) {
+              <option [value]="u.id">{{ u.nome }}</option>
+            }
+          </select>
+          @if (invalido('unidadeId')) {
+            <p class="mt-1.5 text-[11px] text-[#e5484d]">Selecione a unidade vinculada ao gestor.</p>
+          }
+        </div>
+      }
 
       @if (!analistaEmEdicao()) {
         <p class="flex items-start gap-2.5 rounded-lg border border-[#e2e5ec] bg-[#f8f9fc] px-3.5 py-2.5 text-xs text-[#6b7280]">
