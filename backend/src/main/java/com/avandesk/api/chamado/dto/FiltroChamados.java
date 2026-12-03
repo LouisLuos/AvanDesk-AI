@@ -16,7 +16,7 @@ import java.util.UUID;
  * @param status               um ou mais status aceitos; vazio ou nulo não filtra
  * @param semResponsavel       quando true, só chamados com {@code responsavel_id IS NULL}
  * @param semPrioridade        quando true, só chamados ainda sem prioridade final (aguardando triagem)
- * @param codigo               código exato do chamado (LUM-AAAA-NNNNNN), sem diferenciar maiúsculas
+ * @param codigo               código parcial ou exato do chamado (ex.: {@code 000127} ou {@code LUM-AAAA-NNNNNN}), sem diferenciar maiúsculas
  * @param unidadeIdsPermitidas escopo obrigatório de unidades do gestor (nulo para perfis sem restrição)
  */
 public record FiltroChamados(

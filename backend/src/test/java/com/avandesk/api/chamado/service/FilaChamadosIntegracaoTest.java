@@ -200,6 +200,21 @@ class FilaChamadosIntegracaoTest {
     }
 
     @Test
+    void deveBuscarPeloCodigoParcialSemDiferenciarMaiusculas() {
+        emTransacaoDesfeita(dados -> {
+            Unidade unidade = dados.unidade();
+            Chamado alvo = dados.chamado(unidade, StatusChamado.ABERTO, AGORA);
+            dados.chamado(unidade, StatusChamado.ABERTO, AGORA);
+
+            String sufixo = alvo.getCodigo().substring(alvo.getCodigo().lastIndexOf('-') + 1).toLowerCase();
+            FiltroChamados filtro = new FiltroChamados(null, unidade.getId(), null, null, null, false, false,
+                " " + sufixo + " ");
+
+            assertEquals(List.of(alvo.getCodigo()), codigos(listar(filtro, false, 0, 20)));
+        });
+    }
+
+    @Test
     void devePaginarSemRepetirNemPerderChamados() {
         emTransacaoDesfeita(dados -> {
             Unidade unidade = dados.unidade();
