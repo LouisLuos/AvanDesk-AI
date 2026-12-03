@@ -121,7 +121,7 @@ public class SecurityConfig {
                 .requestMatchers(ROTAS_PUBLICAS_DA_CONTA.toArray(String[]::new)).permitAll()
                 .requestMatchers("/api/v1/auth/me", "/auth/me").authenticated()
                 .requestMatchers("/api/v1/solicitante/**").hasRole(PerfilUsuario.SOLICITANTE.name())
-                .requestMatchers("/api/v1/dashboard/resumo", "/api/v1/dashboard/volume-barras", "/api/v1/dashboard/distribuicao-prioridades")
+                .requestMatchers("/api/v1/dashboard/metricas", "/api/v1/dashboard/resumo", "/api/v1/dashboard/volume-barras", "/api/v1/dashboard/distribuicao-prioridades")
                     .hasAnyRole(PerfilUsuario.LIDERANCA_TI.name(), PerfilUsuario.GESTOR_UNIDADE.name())
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/categorias")
                     .hasAnyRole(

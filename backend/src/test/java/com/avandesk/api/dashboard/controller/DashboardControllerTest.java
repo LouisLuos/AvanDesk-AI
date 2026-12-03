@@ -169,6 +169,22 @@ class DashboardControllerTest {
         verifyNoInteractions(dashboardPainelService);
     }
 
+    @Test
+    @WithMockUser(roles = "GESTOR_UNIDADE")
+    void devePermitirAcessoAoPainelMetricasParaGestorDeUnidade() throws Exception {
+        UUID unidadeId = UUID.randomUUID();
+        Instant inicio = Instant.parse("2026-10-01T00:00:00Z");
+        Instant fim = Instant.parse("2026-10-31T00:00:00Z");
+        when(dashboardService.consultarMetricas(any(), any(), any()))
+            .thenReturn(respostaExemplo(inicio, fim, unidadeId));
+
+        mockMvc.perform(get("/api/v1/dashboard/metricas"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.periodo.unidade_id_filtro").value(unidadeId.toString()));
+
+        verify(dashboardService).consultarMetricas(null, null, null);
+    }
+
     private static DashboardMetricasResponse respostaExemplo(Instant inicio, Instant fim, UUID unidadeId) {
         return new DashboardMetricasResponse(
             new PeriodoAnalisadoDto(inicio, fim, inicio.minusSeconds(2592000), inicio, unidadeId),

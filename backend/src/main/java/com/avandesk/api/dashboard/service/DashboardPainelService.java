@@ -1,6 +1,7 @@
 package com.avandesk.api.dashboard.service;
 
 import com.avandesk.api.chamado.entity.OrigemDado;
+import com.avandesk.api.core.config.NexoProperties;
 import com.avandesk.api.core.exception.RegraNegocioException;
 import com.avandesk.api.dashboard.dto.AgrupamentoVolumeBarras;
 import com.avandesk.api.dashboard.dto.DashboardResumoResponse;
@@ -16,7 +17,7 @@ import com.avandesk.api.dashboard.repository.DashboardRepository.VolumeBarraRow;
 import com.avandesk.api.usuario.entity.PerfilUsuario;
 import com.avandesk.api.usuario.entity.Usuario;
 import com.avandesk.api.usuario.service.UsuarioLogadoService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,14 +32,12 @@ import java.util.stream.Collectors;
 
 /**
  * Serviço dedicado ao Painel de Métricas e SLA (HU23),
- * garantindo segregação de escopo para GESTOR_UNIDADE e filtro estrito origem_dado = REAL.
+ * garantindo segregação de escopo para GESTOR_UNIDADE e isolamento por OrigemDado do ambiente.
  */
 @Service
-@RequiredArgsConstructor
 public class DashboardPainelService {
 
     private static final Duration JANELA_PADRAO = Duration.ofDays(30);
-    private static final OrigemDado ORIGEM_REAL = OrigemDado.REAL;
 
     private static final List<DefinicaoPrioridade> ORDEM_PRIORIDADES = List.of(
         new DefinicaoPrioridade("ALTA", "P1", "Alta · P1"),
@@ -49,6 +48,25 @@ public class DashboardPainelService {
 
     private final DashboardRepository dashboardRepository;
     private final UsuarioLogadoService usuarioLogadoService;
+    private final NexoProperties nexoProperties;
+
+    @Autowired
+    public DashboardPainelService(
+        DashboardRepository dashboardRepository,
+        UsuarioLogadoService usuarioLogadoService,
+        NexoProperties nexoProperties
+    ) {
+        this.dashboardRepository = dashboardRepository;
+        this.usuarioLogadoService = usuarioLogadoService;
+        this.nexoProperties = nexoProperties;
+    }
+
+    public DashboardPainelService(
+        DashboardRepository dashboardRepository,
+        UsuarioLogadoService usuarioLogadoService
+    ) {
+        this(dashboardRepository, usuarioLogadoService, new NexoProperties(OrigemDado.REAL));
+    }
 
     @Transactional(readOnly = true)
     public DashboardResumoResponse obterResumo(
@@ -61,7 +79,7 @@ public class DashboardPainelService {
         EscopoUnidade escopo = resolverEscopoUnidade(unidadeId);
 
         ResumoPainelHu23Row row = dashboardRepository.buscarResumoPainelHu23(
-            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, ORIGEM_REAL
+            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, nexoProperties.origemDado()
         );
 
         double percentualNoPrazo = calcularPercentual(
@@ -92,7 +110,7 @@ public class DashboardPainelService {
         AgrupamentoVolumeBarras eixo = agrupamento != null ? agrupamento : AgrupamentoVolumeBarras.DIARIO;
 
         List<VolumeBarraRow> rows = dashboardRepository.buscarVolumeBarrasHu23(
-            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, eixo, ORIGEM_REAL
+            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, eixo, nexoProperties.origemDado()
         );
 
         long totalGeral = rows.stream().mapToLong(VolumeBarraRow::volume).sum();
@@ -120,7 +138,7 @@ public class DashboardPainelService {
         EscopoUnidade escopo = resolverEscopoUnidade(unidadeId);
 
         List<DistribuicaoPrioridadeRow> rows = dashboardRepository.buscarDistribuicaoPrioridadesHu23(
-            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, ORIGEM_REAL
+            janela.inicio(), janela.fim(), escopo.unidadeId(), categoriaId, nexoProperties.origemDado()
         );
 
         Map<String, Long> porPrioridade = rows.stream()
